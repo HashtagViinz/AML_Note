@@ -15,6 +15,7 @@ Page numbers are **PDF pages of the deck**, not the printed slide numbers at the
 | `07_AML_Sequence_Models_II.pdf` | Chapter 4 | 102 | ~100% | Image captioning with Transformers and BERT conclusions are compressed. |
 | `08_AML_Detection_Segmentation.pdf` | Chapter 6 | 148 | ~100% | History, open-source-framework, and repeated outline slides are intentionally skipped. |
 | `09_AML_SSL.pdf` | Chapter 5 | 122 | ~95% (estimated) | No core gaps; some ablation/result slides are compressed. |
+| `10_AML_HyperbolicLearning.pdf` | Chapter 7 | 119 | ~100% | History, HypLL install, and acknowledgements skipped; result tables compressed. |
 
 ---
 
@@ -163,6 +164,24 @@ Page numbers are **PDF pages of the deck**, not the printed slide numbers at the
 
 ---
 
+## Deck 10 — Hyperbolic Learning (Chapter 7)
+
+| Slides | Lecture content | Book location | Status |
+|---|---|---|---|
+| 1--10 | Motivation: irregular data, hierarchies, Euclidean mismatch, early success, open issues | 7.1 | Complete |
+| 11--21 | What is hyperbolic geometry, brief history, curvature | 7.2 | Complete; history compressed |
+| 22--29 | Hyperboloid model, facts, four models, gyrovector space | 7.2, 7.5 | Complete |
+| 30--37 | Poincaré ball, tangent space, exp/log maps, distance, exponential volume | 7.3--7.5 | Complete |
+| 38--48 | HNN, hyperbolic MLR, linear layers, activations, HNN++ convolutions, Poincaré ResNet, HypLL | 7.6 | Complete; HypLL install skipped |
+| 49--59 | Landscape: supervised/unsupervised, gyroplane, prototypes, sample-to-sample, SSL, 3D, pros/cons | 7.7, 7.10 | Complete |
+| 60--67 | Image embeddings, Riemannian SGD, hyperbolic radius, entailment cones | 7.6.3, 7.8 | Complete |
+| 68--73 | Leading interpretations of the radius: certainty and hierarchy | 7.8, 7.9.5 | Complete |
+| 74--93 | HypAD and HYSP | 7.9.1, 7.9.2 | Complete |
+| 94--114 | HALO and Hyp2Nav | 7.9.3, 7.9.4 | Complete |
+| 115--119 | Closing remarks and acknowledgements | 7.10 | Partial: acknowledgements omitted |
+
+---
+
 ## Residual gaps inside mapped decks
 
 These are slides inside decks that are already in the book, but whose content is only partially developed or intentionally compressed.
@@ -187,7 +206,6 @@ These are slides inside decks that are already in the book, but whose content is
 |---|---|
 | `01_AMLCV_intro.pdf` | Non-technical course introduction. |
 | `04_AMLCV_Pytorch_recap.pdf` | Practical PyTorch tutorial, excluded by decision. |
-| `10_AML_HyperbolicLearning.pdf` | Future chapter. |
 | `11_AML_GenAI_VAE_GAN.pdf` | Future chapter. |
 
 ## Reading the status column

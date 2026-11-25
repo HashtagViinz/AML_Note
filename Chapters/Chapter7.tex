@@ -1,0 +1,455 @@
+% ATTENZIONE: Nei file secondari NON devi inserire \begin{document} o \end{document}.
+\newpage
+
+\chapterimage{Pictures/Indice.png}
+\chapter{Hyperbolic Learning}\label{ch:hyperbolic_learning}
+
+\begin{ExamFocusBox}
+\textbf{High-yield oral-exam topics:}
+\begin{itemize}[nosep, leftmargin=*]
+    \item why hierarchies are a mismatch for Euclidean space;
+    \item the Poincaré ball: geodesics, distance, and exponential volume;
+    \item exponential and logarithmic maps between the ball and its tangent space;
+    \item Möbius addition and scalar multiplication;
+    \item hyperbolic linear layers, activations, and Poincaré ResNet;
+    \item the hyperbolic radius as uncertainty, hierarchy, and class complexity;
+    \item entailment cones and hierarchical classification;
+    \item applications: HypAD, HYSP, HALO, and Hyp2Nav.
+\end{itemize}
+\textbf{Exam angle:} be ready to explain \emph{why} a hyperbolic embedding represents a hierarchy better than a Euclidean one, and what the radius means.
+\end{ExamFocusBox}
+
+\section{Why Hyperbolic Geometry?}
+
+Many visual and semantic structures are \textbf{hierarchical}: WordNet, object taxonomies, scene graphs, and the semantic organization of visual categories. A tree grows exponentially: the number of nodes at depth $d$ can grow like $b^d$, while the number of dimensions available in Euclidean space grows only linearly. Embedding a deep tree in $\mathbb{R}^n$ therefore forces either distortion or a very large dimension.
+
+Hyperbolic space has \textbf{negative curvature}. Its volume grows exponentially with the radius, and its distances also grow exponentially near the boundary. This is exactly the geometry needed to embed a tree with low distortion: a parent can sit near the origin, its children can spread out exponentially, and deep branches can be placed near the boundary without running out of room. Figure~\ref{fig:hyp_poincare_tree} shows a tree embedded in the Poincaré ball: the same hyperbolic area contains an exponentially growing number of cells.
+
+The curvature is not just a qualitative label. A space of curvature $-c$ becomes flatter as $c\to0$ and recovers Euclidean space in the limit; larger $c$ means stronger negative curvature and faster exponential growth. Three classical signatures distinguish hyperbolic from Euclidean geometry:
+\begin{itemize}[nosep, leftmargin=*]
+    \item through a point $P$ not on a line $\ell$ there are \emph{infinitely many} lines through $P$ parallel to $\ell$;
+    \item the angles of a triangle sum to \emph{less} than $180^\circ$;
+    \item the circumference of a circle grows \emph{faster} than $2\pi r$.
+\end{itemize}
+These facts are the geometric reason why a hyperbolic space can host an exponentially large tree in a finite number of dimensions.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.78\textwidth]{Pictures/hyp_poincare_tree.png}
+    \caption{A tree embedded in the Poincaré ball (from course slides~\cite{galasso2025hyperbolic}). Hyperbolic area grows exponentially towards the boundary, so hierarchical structures can be embedded with low distortion.}\label{fig:hyp_poincare_tree}
+\end{figure}
+
+\begin{Notebox}
+\textbf{The core intuition:} Euclidean space is ``too narrow'' for trees. Hyperbolic space gives each new level of the hierarchy an exponentially larger amount of room, so the embedding does not have to compress deep branches into a small region.
+\end{Notebox}
+
+\section{Models of Hyperbolic Space}
+
+Hyperbolic geometry can be represented in several equivalent models. They describe the same space but optimize different properties. The \textbf{hyperboloid model}, for example, represents the space as the upper sheet of the surface
+\[
+    x_1^2+x_2^2+\cdots+x_n^2-x_{n+1}^2=-1
+\]
+embedded in $\mathbb{R}^{n+1}$; the Poincaré ball is its conformal projection onto the unit disc.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{0.24\textwidth} p{0.28\textwidth} p{0.34\textwidth}}
+\toprule
+\textbf{Model} & \textbf{Advantage} & \textbf{Limitation} \\
+\midrule
+Poincaré ball & conformal: angles are preserved & numerically unstable near the boundary \\
+Beltrami--Klein & geodesics are straight lines & angles are not preserved \\
+Poincaré half-plane & conformal & hard to visualize \\
+Hyperboloid (Lorentz) & numerically stable & harder to interpret geometrically \\
+\bottomrule
+\end{tabular}
+\caption{The four standard models of hyperbolic geometry (slide 26).}\label{tab:hyp_models}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.82\textwidth]{Pictures/hyp_models.png}
+    \caption{Comparison of the four hyperbolic models (from course slides~\cite{galasso2025hyperbolic}). The Poincaré ball is conformal but numerically delicate; the hyperboloid is stable but less intuitive.}\label{fig:hyp_models}
+\end{figure}
+
+The rest of the chapter uses the \textbf{Poincaré ball}, because it is the model used by most vision papers and because it is conformal: angles between curves are the same as in Euclidean space, which makes the geometry easier to interpret.
+
+\section{The Poincaré Ball}
+
+The Poincaré ball of curvature $-c$ ($c>0$) is the open ball of radius $1/\sqrt{c}$
+\begin{equation}
+    \mathbb{B}^n_c = \left\{ x \in \mathbb{R}^n : \|x\| < \frac{1}{\sqrt{c}} \right\}.
+\end{equation}
+For simplicity, the slides set $c=1$ and use the unit disc. Points live inside the disc; the boundary is at infinity and is never reached. \textbf{Geodesics} (the hyperbolic straight lines) are the diameters of the disc and the circular arcs that meet the boundary at right angles.
+
+With $c=1$, as in the slides, the hyperbolic distance between $u$ and $v$ is
+\begin{equation}
+    d_{\mathbb{B}^n}(u,v)
+    = \operatorname{arcosh}\left(
+    1 + \frac{2\|u-v\|^2}{(1-\|u\|^2)(1-\|v\|^2)}
+    \right).
+\end{equation}
+The denominator vanishes near the boundary, so the distance to a point close to the boundary grows without bound. This is the exponential growth that makes the ball suitable for hierarchies.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{Pictures/hyp_distance.png}
+    \caption{Euclidean versus hyperbolic distance in the Poincaré ball (from course slides~\cite{galasso2025hyperbolic}). The hyperbolic distance grows much faster as a point approaches the boundary.}\label{fig:hyp_distance}
+\end{figure}
+
+\begin{Notebox}
+\textbf{Why the boundary matters:} moving a point from the origin to the boundary is a finite Euclidean displacement, but an infinite hyperbolic distance. The boundary therefore acts as a ``limit at infinity'' and gives the space its exponential capacity.
+\end{Notebox}
+
+\section{Tangent Space and Exp/Log Maps}
+
+The \textbf{tangent space} at a point $x$ is the Euclidean plane (or hyperplane) tangent to the manifold at $x$. It is useful because it has ordinary Euclidean geometry: we can add vectors, take linear combinations, and apply standard neural-network operations there.
+
+The \textbf{exponential map} moves a tangent vector $v$ from the tangent space at $x$ onto the manifold:
+\begin{equation}
+    \operatorname{Exp}_x^c(v)
+    = x \oplus_c
+    \left(
+    \tanh\left(\frac{\sqrt{c}\,\lambda_x^c \|v\|}{2}\right)
+    \frac{v}{\sqrt{c}\,\|v\|}
+    \right),
+\end{equation}
+where
+\begin{equation}
+    \lambda_x^c = \frac{2}{1-c\|x\|^2}
+\end{equation}
+is the conformal factor. The \textbf{logarithmic map} is the inverse operation: it maps a point $y$ on the manifold back to a tangent vector at $x$:
+\begin{equation}
+    \operatorname{Log}_x^c(y)
+    = \frac{2}{\sqrt{c}\,\lambda_x^c}\operatorname{artanh}\left(\sqrt{c}\,\|-x\oplus_c y\|\right)
+    \frac{-x\oplus_c y}{\|-x\oplus_c y\|}.
+\end{equation}
+At the origin the conformal factor is $\lambda_0^c=2$, so the exponential map simplifies to
+\begin{equation}
+    \operatorname{Exp}_0^c(\tilde{x})
+    = \tanh\left(\sqrt{c}\,\|\tilde{x}\|\right)\frac{\tilde{x}}{\sqrt{c}\,\|\tilde{x}\|},
+\end{equation}
+which is the one-to-one map from a Euclidean feature $\tilde{x}$ to the ball shown in the slides. Setting $c=1$ recovers the unit-disc formulas used in the lecture.
+Intuitively, $\operatorname{Log}_x^c(y)$ gives the direction and speed needed to move from $x$ to $y$, and $\operatorname{Exp}_x^c$ performs that movement along the geodesic.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.78\textwidth]{Pictures/hyp_explog.png}
+    \caption{Exponential and logarithmic maps (from course slides~\cite{galasso2025hyperbolic}). The exponential map sends a tangent vector to the manifold; the logarithmic map returns the tangent vector.}\label{fig:hyp_explog}
+\end{figure}
+
+\section{Gyrovector Operations}
+
+A hyperbolic space is not a vector space: ordinary addition and scalar multiplication do not preserve the manifold. Ungar's \textbf{gyrovector} formalism replaces them with two operations that do.
+
+\textbf{Möbius addition} combines two points of the ball:
+\begin{equation}
+    x \oplus_c y
+    = \frac{
+    (1+2c\langle x,y\rangle+c\|y\|^2)x
+    +(1-c\|x\|^2)y
+    }{
+    1+2c\langle x,y\rangle+c^2\|x\|^2\|y\|^2
+    }.
+\end{equation}
+\textbf{Möbius scalar multiplication} rescales a point:
+\begin{equation}
+    r \otimes_c x
+    = \frac{1}{\sqrt{c}}
+    \tanh\left(r\tanh^{-1}\left(\sqrt{c}\|x\|\right)\right)
+    \frac{x}{\|x\|}.
+\end{equation}
+These operations behave like vector addition and scaling near the origin, but they are nonlinear near the boundary. Möbius addition is not commutative in general, so the gyrovector space is weaker than a Euclidean vector space; it is still rich enough to define neural-network layers.
+
+\section{Hyperbolic Neural Networks}
+
+\subsection{Hyperbolic MLR and Linear Layers}
+
+In Euclidean multinomial logistic regression, the logits are
+\begin{equation}
+    A x - b = \left(\langle a_k,x\rangle-b_k\right)_k,
+\end{equation}
+and each logit is proportional to the signed distance from $x$ to the hyperplane defined by class $k$. Hyperbolic MLR replaces the Euclidean hyperplane with a hyperbolic hyperplane: for each class $k$ we store a prototype $p_k$ in the ball and a tangent direction $a_k$ at $p_k$, and the logit is a scaled signed distance to that hyperplane. The output probabilities are again a Softmax over the resulting scores.
+
+A hyperbolic linear layer cannot use a matrix $A$ directly. The HNN solution is
+\begin{equation}
+    y = \operatorname{Exp}_0^c\left(A\operatorname{Log}_0^c(x)\right)\oplus_c b:
+\end{equation}
+map the input to the tangent space at the origin, apply the ordinary linear layer there, and map the result back to the ball. The same idea defines a hyperbolic activation:
+\begin{equation}
+    f^{\otimes_c}(x) = \operatorname{Exp}_0^c\left(f\left(\operatorname{Log}_0^c(x)\right)\right),
+\end{equation}
+where $f$ is any standard activation such as ReLU.
+
+\subsection{Convolutions and Poincaré ResNet}
+
+For convolutions, the difficult operation is concatenation: ordinary concatenation of vectors in the ball does not preserve a meaningful norm. HNN++ introduces \textbf{$\beta$-concatenation}:
+\begin{enumerate}[leftmargin=*]
+    \item map each input $x_i$ to the tangent space at the origin, $v_i=\operatorname{Log}_0^c(x_i)$;
+    \item scale and concatenate the tangent vectors,
+    \[
+    v=\left(\beta_n\beta_{n_1}^{-1}v_1^\top,\dots,\beta_n\beta_{n_N}^{-1}v_N^\top\right)^\top;
+    \]
+    \item map the concatenated vector back to the ball, $y=\operatorname{Exp}_0^c(v)$.
+\end{enumerate}
+This keeps the mean norm of the inputs under control.
+
+\textbf{Poincaré ResNet} builds a fully hyperbolic ResNet by replacing:
+\begin{itemize}[leftmargin=*]
+    \item linear layers and convolutions with their HNN++ versions;
+    \item batch normalization with a hyperbolic batch normalization;
+    \item the residual skip connection with Möbius addition, $x\oplus_c \mathcal{G}(x)$.
+\end{itemize}
+The result is a network whose internal features remain in the Poincaré ball from input to output, rather than only mapping the final embedding.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.84\textwidth]{Pictures/hyp_poincare_resnet.png}
+    \caption{Poincaré ResNet (from course slides~\cite{galasso2025hyperbolic, vanspengler2023poincare}). Convolutions, batch normalization, and skip connections are replaced by their hyperbolic counterparts.}\label{fig:hyp_poincare_resnet}
+\end{figure}
+
+\subsection{Riemannian Optimization}
+
+The parameters of a hyperbolic network do not live in a single Euclidean vector space, so ordinary SGD is not the right optimizer. \textbf{Riemannian SGD} updates the parameters on the manifold, using the Riemannian gradient and a retraction back to the manifold. Bécigneul et al.\ extended this idea to several adaptive optimizers; these are the optimizers to use when training HNNs.
+
+\section{The Hyperbolic Vision Landscape}
+
+Research on hyperbolic vision can be organized by \emph{what} is compared in hyperbolic space. The three supervised paradigms are summarized in Table~\ref{tab:hyp_landscape}.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{0.19\textwidth} p{0.34\textwidth} p{0.37\textwidth}}
+\toprule
+\textbf{Paradigm} & \textbf{Idea} & \textbf{Representative use} \\
+\midrule
+Sample-to-gyroplane & Hyperbolic MLR on top of a Euclidean backbone; each class is a hyperbolic hyperplane & hierarchical classification, robustness, structured prediction \\
+Sample-to-prototype & Compare a sample with class prototypes embedded in the ball & few-shot learning; prototypes from the sample mean or from a prior hierarchy \\
+Sample-to-sample & Pull positive pairs together and push negatives apart with a hyperbolic metric & Hyperbolic ViT, Hyperbolic CLIP; fine-grained and multi-modal retrieval \\
+\bottomrule
+\end{tabular}
+\caption{Three supervised paradigms for hyperbolic vision (slides 57--59).}\label{tab:hyp_landscape}
+\end{table}
+
+In the \textbf{sample-to-gyroplane} paradigm, a standard backbone produces a Euclidean feature, the feature is mapped to the ball, and a hyperbolic MLR layer classifies it. This is the cheapest way to add hyperbolic geometry: the backbone is unchanged, and only the classifier operates on the manifold. Khrulkov et al.~\cite{khrulkov2020hyperbolic} showed that this improves hierarchical classification and robustness; later work applied the same recipe to hierarchical segmentation~\cite{atigh2022hyperbolic}.
+
+In the \textbf{sample-to-prototype} paradigm, each class is represented by a prototype in the ball, and a sample is assigned to the nearest prototype under the Poincaré distance. Prototypes can be computed as the mean of the training samples, or taken from a known taxonomy. The latter is particularly useful for zero-shot and few-shot settings, where the hierarchy supplies information that the few available labels cannot.
+
+In the \textbf{sample-to-sample} paradigm, the loss is contrastive or metric: positive pairs are pulled together and negative pairs are pushed apart, exactly as in Euclidean contrastive learning but with the Poincaré distance. Hyperbolic ViT~\cite{ermolov2022hyperbolic} and Hyperbolic CLIP~\cite{desai2023hyperbolic} belong here. The advantage is that the embedding can represent both fine-grained distinctions and a global hierarchy in the same low-dimensional space.
+
+The same three paradigms also appear in unsupervised and 3D settings. In self-supervised learning, the objective transfers naturally to the ball: Sur\'is et al.\ used a hyperbolic latent space for action anticipation, and HYSP (Section~\ref{sec:hyp_applications}) uses the radius to self-pace skeleton-based SSL. In 3D vision, point clouds, LiDAR scans, and scene graphs are naturally hierarchical, and hyperbolic embeddings help both supervised and self-supervised pipelines.
+
+\begin{Notebox}
+\textbf{The practical pattern:} most deployed systems are \emph{hybrid}. A Euclidean backbone extracts features, an exponential map sends them to the ball, and only the head (or the last block) is hyperbolic. Fully hyperbolic networks such as Poincar\'e ResNet exist, but they are harder to train and are still an open engineering problem.
+\end{Notebox}
+
+\section{Hyperbolic Radius and Entailment}
+
+\subsection{Radius as Uncertainty}
+
+The \textbf{hyperbolic radius} of an embedding $h$ is its distance from the origin:
+\begin{equation}
+    r_h = d_{\mathbb{B}}(0,h)
+    = \frac{2}{\sqrt{c}}\operatorname{artanh}\left(\sqrt{c}\|h\|\right).
+\end{equation}
+The Euclidean norm $\|h\|$ is often called the radius in implementations, because it grows monotonically with $r_h$. Near the origin, the radius is small; near the boundary, it is large.
+
+A large radius means that the point is far from the origin and close to the boundary, where the space expands rapidly. In vision applications this is used as a proxy for \textbf{uncertainty}: a confident sample is embedded near the origin, while an ambiguous or anomalous sample is pushed towards the boundary. The model can then abstain when the radius is too large. This is the classical convention; Section~\ref{sec:radius_meanings} shows that the opposite polarity is also used in practice.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.62\textwidth]{Pictures/hyp_radius.png}
+    \caption{Hyperbolic radius as model uncertainty (from course slides~\cite{galasso2025hyperbolic}). Points near the origin are certain; points near the boundary are uncertain.}\label{fig:hyp_radius}
+\end{figure}
+
+\subsection{Radius as Hierarchy}
+
+The same radial coordinate also encodes hierarchy. In a tree-like embedding, a general parent concept sits closer to the origin, and its more specific children sit farther out. Hierarchical classification therefore encourages parent classes to have smaller radii and child classes to have larger radii. Entailment is enforced with \textbf{entailment cones}: each parent $x$ defines a cone with vertex at $x$, and every child $y$ must lie inside that cone. The aperture of the cone depends on the norm of the parent:
+\begin{equation}
+    \operatorname{aper}(x)
+    = \sin^{-1}\left(\frac{2K}{\sqrt{c}\,\|x\|}\right),
+\end{equation}
+where $K$ is a constant. The entailment loss pushes the child into the cone:
+\begin{equation}
+    \mathcal{L}_{\text{entail}}
+    = \max\left(0,\ \operatorname{ext}(x,y)-\operatorname{aper}(x)\right),
+\end{equation}
+where $\operatorname{ext}(x,y)$ is the angle between the parent and the child as seen from the origin.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{Pictures/hyp_entailment.png}
+    \caption{Entailment cones in the Poincaré ball (from course slides~\cite{galasso2025hyperbolic, ganea2018hyperbolic}). A child embedding $y$ must lie inside the cone rooted at its parent $x$.}\label{fig:hyp_entailment}
+\end{figure}
+
+\section{Hyperbolic Image Embeddings and Applications}\label{sec:hyp_applications}
+
+A common pipeline is:
+\begin{enumerate}[leftmargin=*]
+    \item compute a Euclidean image embedding with a standard backbone;
+    \item map it to the Poincaré ball with the exponential map at the origin;
+    \item perform the downstream task in hyperbolic space.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\textwidth]{Pictures/hyp_image_embeddings.png}
+    \caption{Hyperbolic image embeddings (from course slides~\cite{galasso2025hyperbolic, khrulkov2020hyperbolic}). A Euclidean backbone produces an embedding, which is mapped to the Poincaré ball before the downstream task.}\label{fig:hyp_image_embeddings}
+\end{figure}
+
+The rest of this section shows how the same pipeline is used in four applications. The common thread is that the \textbf{radius} of the embedding carries information that a Euclidean feature does not expose explicitly.
+
+\subsection{Hyperbolic Anomaly Detection (HypAD)}
+
+Anomaly detection is usually framed as reconstruction: an autoencoder is trained on normal data, and a sample with a large reconstruction error is flagged as anomalous. TADGAN combines this idea with adversarial training,
+\begin{equation}
+    \varepsilon_{\text{recon}} = \operatorname{Dist}(x,\hat{x}),
+    \qquad
+    \text{anomaly} = \varepsilon_{\text{recon}}\cdot C,
+\end{equation}
+where $C$ is a critic score. The weakness is that a large error can also come from a sample that the model simply does not understand well; in that case the reconstruction error is not trustworthy.
+
+\textbf{HypAD} (Flaborea et al.) fixes this by moving the comparison into the Poincaré ball. The input $x$ and its reconstruction $\hat{x}$ are mapped with the exponential map,
+\begin{equation}
+    h = \operatorname{Exp}_0^c(\tilde{x}),
+    \qquad
+    \tilde{h} = \operatorname{Exp}_0^c(\hat{\tilde{x}}),
+\end{equation}
+and the reconstruction error becomes the Poincaré distance
+\begin{equation}
+    Z_{RE}(x)
+    = \operatorname{arcosh}\left(
+    1 + \frac{2\|h-\tilde{h}\|^2}{(1-\|h\|^2)(1-\|\tilde{h}\|^2)}
+    \right).
+\end{equation}
+Because the denominator shrinks near the boundary, the same Euclidean discrepancy produces an \emph{exponentially larger} loss when the embeddings have a large radius. The anomaly score is then multiplied by the radius of the reconstructed embedding,
+\begin{equation}
+    \text{anomaly}(x)
+    = \varepsilon_{\text{recon}}\cdot C\cdot r(\tilde{h}),
+\end{equation}
+so that a sample near the boundary (high uncertainty) receives a larger score even when its Euclidean reconstruction error is moderate. In this way the detector combines the reconstruction error with hyperbolic uncertainty, instead of trusting the reconstruction alone. HypAD improves over the state of the art on standard time-series anomaly-detection benchmarks and on medical datasets of daily activities.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{Pictures/hyp_hypad.png}
+    \caption{HypAD (from course slides~\cite{galasso2025hyperbolic, flaborea2023certain}). The input and its reconstruction are mapped to the Poincaré ball, compared with the Poincaré distance, and weighted by the hyperbolic radius.}\label{fig:hyp_hypad}
+\end{figure}
+
+\subsection{Hyperbolic Self-Paced SSL (HYSP)}
+
+\textbf{HYSP} (Franco et al.) applies the same radius idea to self-supervised skeleton action recognition. The Euclidean baseline is SkeletonCLR: two augmented views of the same action are pulled together, and views of other actions are pushed away. HYSP replaces the contrastive objective with a BYOL-style predictor and moves the latent space to the Poincaré ball. The online branch produces $h$, the target branch produces $\hat{h}$, and the loss is the Poincaré distance between them.
+
+The key property is that the \emph{gradient} of the Poincaré loss depends on the radius of the target $\hat{h}$: the larger the radius, the stronger the gradient. HYSP learns the radius as a \textbf{certainty} score, so a target that the model is confident about sits farther from the origin and drives learning more strongly. This is a form of \textbf{self-paced learning}: easy, certain samples dominate early, and ambiguous samples contribute less. After training, the learned uncertainty matches the intuition: ambiguous actions receive larger prediction errors and smaller radii, while large, unambiguous motions receive larger radii. HYSP improves over the Euclidean baseline on NTU60, NTU120, and PKUMMD, with gains of $+1.4\%$ (linear protocol), $+3.8\%$ (semi-supervised), and $+2.4\%$ (fine-tuning) on NTU60.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.94\textwidth]{Pictures/hyp_hysp.png}
+    \caption{HYSP (from course slides~\cite{galasso2025hyperbolic, franco2023hyperbolic}). SkeletonCLR is turned into a BYOL-style objective in the Poincaré ball; the Poincaré loss gradient grows with the radius of the target, which makes learning self-paced.}\label{fig:hyp_hysp}
+\end{figure}
+
+Note the polarity: in HYSP a \emph{large} radius means \emph{certain}, the opposite of HypAD. The radius is not a universal uncertainty coordinate; its meaning is learned by the objective.
+
+\subsection{Radius as Class Complexity (HALO)}
+
+\textbf{HALO} (Franco et al.~\cite{franco2024halo}) uses hyperbolic active learning for semantic segmentation under domain shift. A model is trained on a synthetic source domain (GTA~V) and adapted to a real target domain (Cityscapes) by selecting a few pixels to label in each active-learning round. The segmenter uses hyperbolic multinomial logistic regression, so every pixel receives an embedding in the ball.
+
+The surprising result is that no object hierarchy emerges, and the radius does not behave as a per-pixel uncertainty score. Instead, each class occupies a compact region with a characteristic radius. The average class radius correlates negatively with accuracy ($\rho\approx-0.49$): classes with a larger radius have a larger error. It also correlates negatively with the number of selected pixels ($\rho\approx-0.79$): classes with more labels have a smaller radius. The interpretation is that the radius measures \textbf{class complexity}, combining the intrinsic difficulty of the class with its data scarcity. This is exactly the signal an active-learning policy needs: spend the labelling budget on the classes that are far from the origin.
+
+\subsection{Radius as Situation Complexity (Hyp2Nav)}
+
+\textbf{Hyp2Nav} (D'Amely et al.~\cite{damely2024hyp2nav}) applies hyperbolic learning to crowd navigation. The agent must reach a goal quickly while avoiding moving humans, under tight computational constraints. Hyp2Nav uses a \textbf{HyperPlanner} that maps the state features to the ball with an exponential map and processes them with a hyperbolic MLP, and a \textbf{HyperCuriosity} module that computes intrinsic rewards from the discrepancy between the predicted and the actual next state in hyperbolic space. The low-dimensional hyperbolic representation keeps the planner efficient while preserving expressive power, and the hierarchy encoded by the ball helps with the structured relations between the agent, the goal, and the crowd.
+
+The radius is again used as an interpretable signal, but the reported polarity is reversed: \emph{smaller} radius corresponds to more complex situations, where the agent is less certain and must pay more attention to possible collisions; a larger radius corresponds to easy, clear situations. This is consistent with the lesson of HYSP: the semantics of the radius are task-dependent.
+
+\subsection{What Does the Radius Mean?}\label{sec:radius_meanings}
+
+Table~\ref{tab:hyp_radius_meanings} collects the four interpretations. They are not mutually exclusive: the same embedding can encode hierarchy, certainty, and class difficulty at different levels of granularity. The practical lesson is that the radius is a \emph{learned scalar}, and its meaning must be validated on the task rather than assumed.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{0.14\textwidth} p{0.20\textwidth} p{0.34\textwidth} p{0.20\textwidth}}
+\toprule
+\textbf{Work} & \textbf{Task} & \textbf{Radius meaning} & \textbf{Polarity} \\
+\midrule
+HypAD & anomaly detection & sample uncertainty / anomaly & large $=$ uncertain \\
+HYSP & self-supervised SSL & sample certainty (self-pacing) & large $=$ certain \\
+HALO & active segmentation & class complexity & large $=$ harder / fewer labels \\
+Hyp2Nav & crowd navigation & situation complexity & small $=$ more complex \\
+\bottomrule
+\end{tabular}
+\caption{Leading interpretations of the hyperbolic radius (slides 76--120).}\label{tab:hyp_radius_meanings}
+\end{table}
+
+\begin{ExamFocusBox}
+\textbf{Exam question to expect:} ``What are the leading interpretations of the hyperbolic radius?'' Answer with the two classical ones (certainty and hierarchy), then the two recent ones (class complexity and situation complexity), and close with the observation that the polarity is learned and task-dependent. This is a stronger answer than listing the papers.
+\end{ExamFocusBox}
+
+\section{Pros and Cons}
+
+Hyperbolic learning is not a universal replacement for Euclidean deep learning. It pays off when the data or the labels contain a genuine hierarchy, when uncertainty must be exposed explicitly, or when the embedding budget is small. It is less attractive when the data are flat, when a Euclidean baseline already saturates the benchmark, or when the engineering team cannot absorb the cost of Riemannian optimizers and numerically delicate operations.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{0.43\textwidth} p{0.43\textwidth}}
+\toprule
+\textbf{Most effective for} & \textbf{Open challenges} \\
+\midrule
+hierarchical learning and hierarchical classification & fully hyperbolic architectures \\
+end-to-end uncertainty estimation and abstention & computational and numerical stability \\
+few-shot and low-dimensional learning & large-scale training \\
+robust learning & mature open-source tooling \\
+multi-modal tasks with hierarchies & standardized evaluation and benchmarks \\
+\bottomrule
+\end{tabular}
+\caption{When hyperbolic learning helps and what is still missing (slide 65).}\label{tab:hyp_pros_cons}
+\end{table}
+
+A practical rule is to start with a Euclidean backbone and a hyperbolic head, validate that the radius carries the expected signal on a held-out set, and only then consider a fully hyperbolic architecture. This hybrid strategy captures most of the benefit at a fraction of the engineering risk.
+
+\newpage
+\section{Recap: Key Concepts}
+
+Hyperbolic learning replaces the flat Euclidean embedding space with a negatively curved manifold. The payoff is an exponential capacity for hierarchies and a radial coordinate that can double as uncertainty. The price is that ordinary vector operations must be replaced by gyrovector operations, and networks must be trained with Riemannian optimizers.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{p{0.20\textwidth} p{0.36\textwidth} p{0.32\textwidth}}
+\toprule
+\textbf{Concept} & \textbf{Key idea} & \textbf{Formula / rule} \\
+\midrule
+Why hyperbolic & Trees grow exponentially; Euclidean space is too narrow & exponential volume and distance \\
+Poincaré ball & Points inside the unit disc; boundary at infinity & $\mathbb{B}^n_c=\{x:\|x\|<1/\sqrt{c}\}$ \\
+Geodesics & Diameters and arcs orthogonal to the boundary & hyperbolic straight lines \\
+Poincaré distance & Distance grows near the boundary & $\operatorname{arcosh}(1+\frac{2\|u-v\|^2}{(1-\|u\|^2)(1-\|v\|^2)})$ \\
+Tangent space & Euclidean space of directions at a point & local linearization \\
+Exp map & Tangent vector $\to$ manifold & $\operatorname{Exp}_x^c(v)$ \\
+Log map & Manifold $\to$ tangent vector & inverse of Exp \\
+Möbius addition & Hyperbolic replacement for $x+y$ & $x\oplus_c y$ \\
+Möbius scalar & Hyperbolic replacement for $r x$ & $r\otimes_c x$ \\
+Hyperbolic linear & Linear layer in the tangent space & $\operatorname{Exp}_0^c(A\operatorname{Log}_0^c(x))\oplus_c b$ \\
+Poincaré ResNet & Fully hyperbolic ResNet & HNN++ layers + Möbius skip \\
+Radius & Distance from the origin & $r_h=\frac{2}{\sqrt{c}}\operatorname{artanh}(\sqrt{c}\|h\|)$ \\
+Entailment cone & Parent defines a cone for children & $\operatorname{aper}(x)=\sin^{-1}(\frac{2K}{\sqrt{c}\|x\|})$ \\
+Riemannian SGD & Optimizer on the manifold & Riemannian gradient + retraction \\
+HypAD & Hyperbolic reconstruction error & score $=\varepsilon_{\text{recon}}\cdot C\cdot r(\tilde{h})$ \\
+HYSP & Self-paced SSL with Poincaré loss & gradient grows with target radius \\
+HALO & Radius as class complexity & large $=$ harder / fewer labels \\
+Hyp2Nav & Radius as situation complexity & small $=$ more complex (reported) \\
+Radius meanings & Certainty, hierarchy, complexity & polarity is learned and task-dependent \\
+\bottomrule
+\end{tabular}
+\caption{One-page recap of the key concepts in this chapter.}\label{tab:ch7_recap}
+\end{table}
+
+\begin{InsightBox}
+\textbf{The one-sentence version:} hyperbolic learning embeds hierarchies in a negatively curved space where volume and distance grow exponentially, using tangent-space maps and gyrovector operations to build neural networks, and using a task-dependent radius as a signal of hierarchy, certainty, or class complexity.
+\end{InsightBox}

@@ -17,7 +17,7 @@ The lecture slide decks in `AML/` are the source of truth for topic coverage. Th
 | `07_AML_Sequence_Models_II.pdf` | Sequence models II / Transformers | Chapter 4 | Included and revised. |
 | `08_AML_Detection_Segmentation.pdf` | Detection and segmentation | Chapter 6 | Included and revised. |
 | `09_AML_SSL.pdf` | Self-supervised learning | Chapter 5 | Included and revised. |
-| `10_AML_HyperbolicLearning.pdf` | Hyperbolic learning | Future chapter | Not yet in the manual. |
+| `10_AML_HyperbolicLearning.pdf` | Hyperbolic learning | Chapter 7 | Included and revised. |
 | `11_AML_GenAI_VAE_GAN.pdf` | Generative AI: VAE and GAN | Future chapter | Not yet in the manual. |
 
 Do not confuse these decks with older versions from a previous year. Update this table if the deck naming changes.
@@ -32,6 +32,7 @@ Do not confuse these decks with older versions from a previous year. Update this
 | 4 | `ch:attention_transformers` | `Chapters/Chapter4.tex` |
 | 5 | `ch:self_supervised_learning` | `Chapters/Chapter5.tex` |
 | 6 | `ch:detection_segmentation` | `Chapters/Chapter6.tex` |
+| 7 | `ch:hyperbolic_learning` | `Chapters/Chapter7.tex` |
 
 ## Rules
 

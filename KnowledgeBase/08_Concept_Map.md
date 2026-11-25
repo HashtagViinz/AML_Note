@@ -195,13 +195,52 @@ Deck: `08_AML_Detection_Segmentation.pdf`.
 
 **Coverage:** core ~100%, raw ~85%. Historical, open-source-framework, and repeated outline slides are intentionally skipped.
 
+---
+
+## Chapter 7 — Hyperbolic Learning
+
+Deck: `10_AML_HyperbolicLearning.pdf`.
+
+| Lecture concept | Book location | Status |
+|---|---|---|
+| Why hierarchies are a mismatch for Euclidean space | 7.1 | Complete |
+| Negative curvature, exponential volume and distance | 7.1 | Complete |
+| Hyperbolic signatures: parallels, triangle angles, circumference | 7.1 | Complete |
+| Curvature scale and the Euclidean limit | 7.1 | Complete |
+| Four models: Poincaré ball, Klein, half-plane, hyperboloid | 7.2 | Complete |
+| Hyperboloid equation and projection | 7.2 | Complete |
+| Poincaré ball, geodesics, boundary at infinity | 7.3 | Complete |
+| Poincaré distance and exponential growth near the boundary | 7.3 | Complete |
+| Tangent space, exponential map, logarithmic map | 7.4 | Complete |
+| Möbius addition and Möbius scalar multiplication | 7.5 | Complete |
+| Hyperbolic MLR and geometric interpretation | 7.6.1 | Complete |
+| Hyperbolic linear layer and activation | 7.6.1 | Complete |
+| HNN++ convolutions and $\beta$-concatenation | 7.6.2 | Complete |
+| Poincaré ResNet | 7.6.2 | Complete |
+| Riemannian SGD and hyperbolic optimizers | 7.6.3 | Complete |
+| Sample-to-gyroplane, sample-to-prototype, sample-to-sample | 7.7 | Complete |
+| Hyperbolic SSL and 3D vision | 7.7 | Complete |
+| Hyperbolic radius as uncertainty and as hierarchy | 7.8.1, 7.8.2 | Complete |
+| Entailment cones and entailment loss | 7.8.2 | Complete |
+| Hyperbolic image embeddings pipeline | 7.9 | Complete |
+| HypAD: hyperbolic reconstruction error and anomaly score | 7.9.1 | Complete |
+| HYSP: self-paced SSL, Poincaré loss gradient, results | 7.9.2 | Complete |
+| HALO: radius as class complexity | 7.9.3 | Complete |
+| Hyp2Nav: Radius as situation complexity | 7.9.4 | Complete |
+| Leading interpretations of the radius and their polarity | 7.9.5 | Complete |
+| Pros and cons | 7.10 | Complete |
+| Recap of key concepts | 7.11 | Complete: standard table + one-sentence `InsightBox`. |
+
+**Coverage:** core ~100%, raw ~85%. The historical timeline, the HypLL library installation, and the acknowledgement slides are intentionally skipped; some benchmark result tables are compressed.
+
+---
+
 ## Decks not in the book
 
 | Deck | Reason | Status |
 |---|---|---|
 | `01_AMLCV_intro.pdf` | Course introduction, non-technical | Out of scope |
 | `04_AMLCV_Pytorch_recap.pdf` | PyTorch tool tutorial | Out of scope by decision |
-| `10_AML_HyperbolicLearning.pdf` | Hyperbolic learning | Future chapter |
 | `11_AML_GenAI_VAE_GAN.pdf` | Generative AI: VAE and GAN | Future chapter |
 
 ## How to update this map

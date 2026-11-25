@@ -28,3 +28,4 @@ Newest entries at the bottom. Each entry records what was decided, why, and whet
 3. State the reason in one sentence.
 4. Mark the status as `Proposed`, `Applied`, `Superseded`, or `Rejected`.
 5. If a decision supersedes an older one, say which row it replaces.
+| 2026-11-25 | Created Chapter 7, "Hyperbolic Learning", from deck 10, with the Poincaré-ball toolkit, the hyperbolic vision landscape, HypAD, HYSP, HALO, Hyp2Nav, and a comparison table of radius interpretations. Historical timeline, HypLL installation, and acknowledgements are skipped. | Deck 10 is a core lecture and old exams ask hyperbolic geometry and the meaning of the radius frequently. The applications use opposite radius polarities, so the chapter states explicitly that the polarity is learned and task-dependent instead of forcing a single definition. | Applied; build is 134 pages. |
