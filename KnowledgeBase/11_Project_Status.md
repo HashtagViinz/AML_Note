@@ -1,6 +1,6 @@
 # Project Status — Slides to Chapters
 
-Snapshot: 2026-11-25.
+Snapshot: 2026-12-02.
 
 Percentages are estimates of **technical concepts inserted**, not a raw count of PDF pages. `Core` counts the concepts needed to follow the lecture and answer exam questions; `Raw` also counts history, repeated outline slides, references, and administrative material.
 
@@ -18,7 +18,10 @@ Percentages are estimates of **technical concepts inserted**, not a raw count of
 | `08_AML_Detection_Segmentation.pdf` | 148 | Chapter 6 | ~100% | ~85% | Complete; history, open-source frameworks, and repeated outlines are skipped. |
 | `09_AML_SSL.pdf` | 122 | Chapter 5 | ~95% | ~85% | Complete; some ablation/result slides are compressed. |
 | `10_AML_HyperbolicLearning.pdf` | 119 | Chapter 7 | ~100% | ~85% | Complete; history, HypLL install, and acknowledgements are skipped. |
-| `11_AML_GenAI_VAE_GAN.pdf` | 145 | **Chapter 8 (missing)** | 0% | 0% | Not started. |
+| `11_AML_GenAI_VAE_GAN.pdf` | 145 | Chapter 8 | ~100% | ~90% | Complete; diffusion appears only in the taxonomy. |
+| `Diffusion_and Flow_Matching_AML.pdf` | 86 | Chapter 9 | ~100% | ~85% | Complete; motivation and resources compressed. |
+| `13_AML_HypImageText.pdf` | 55 | Chapter 10 | ~100% | ~90% | Complete; references and thank-you slide compressed. |
+| `14_AML_GCN.pdf` | 64 | Chapter 11 | ~100% | ~85% | Complete; case-study introduction and further readings compressed. |
 
 ## Chapter status
 
@@ -31,24 +34,22 @@ Percentages are estimates of **technical concepts inserted**, not a raw count of
 | 5 | Self-Supervised Learning | 09 | Complete |
 | 6 | Object Detection and Segmentation | 08 | Complete |
 | 7 | Hyperbolic Learning | 10 | Complete |
-| 8 | Generative Models: VAE and GAN | 11 | **Missing** |
+| 8 | Generative Models: Autoregressive, VAE, and GAN | 11 | Complete |
+| 9 | Diffusion Models and Flow Matching | Diffusion and Flow Matching | Complete |
+| 10 | CLIP and Hyperbolic Image-Text Alignment | 13 | Complete |
+| 11 | Graph Neural Networks | 14 | Complete |
 
 ## What is still missing
 
 ### Whole chapters
 
-1. **Chapter 8 — Generative Models** (deck 11)
-   - autoencoders and the trivial-solution problem;
-   - VAE: structure, reparameterization, ELBO;
-   - GAN: generator/discriminator objective, DC-GAN;
-   - diffusion models: forward/reverse process and sampling.
+None. All current decks are covered.
 
 ### Topics outside the current decks but present in old exam questions
 
-- **GCN/GAT formula, graph attention, oversmoothing** — no chapter assigned.
-- **CLIP training, positives, zero-shot classification** — no chapter assigned.
-- **Hierarchical classification** — no chapter assigned.
-- **Zero-shot learning** — no chapter assigned.
+- **GCN/GAT formula, graph attention, oversmoothing** — covered in Chapter 11.
+- **Hierarchical classification** — covered by entailment cones in Chapters 7 and 10.
+- **Zero-shot learning** — covered by CLIP in Chapter 10.
 
 ## Overall assessment
 
@@ -58,9 +59,13 @@ The book is strong for:
 - self-supervised learning;
 - detection and segmentation;
 - hyperbolic learning;
+- generative models: autoregressive, VAE, and GAN;
+- diffusion models and flow matching;
+- CLIP and hyperbolic image-text alignment;
+- graph neural networks;
 - sequence models and CNNs.
 
-The book is **not yet sufficient alone** for the full set of old oral-exam questions, because the generative, graph, and CLIP blocks are missing. The highest-value next additions are Chapter 8 (generative), then a GCN/oversmoothing supplement and a CLIP/zero-shot supplement.
+The book now covers **every block reported in the collected oral-exam questions**. The remaining work is consolidation and exam revision, not new chapters.
 
 ## How to update
 

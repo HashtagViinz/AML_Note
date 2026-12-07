@@ -16,6 +16,10 @@ Page numbers are **PDF pages of the deck**, not the printed slide numbers at the
 | `08_AML_Detection_Segmentation.pdf` | Chapter 6 | 148 | ~100% | History, open-source-framework, and repeated outline slides are intentionally skipped. |
 | `09_AML_SSL.pdf` | Chapter 5 | 122 | ~95% (estimated) | No core gaps; some ablation/result slides are compressed. |
 | `10_AML_HyperbolicLearning.pdf` | Chapter 7 | 119 | ~100% | History, HypLL install, and acknowledgements skipped; result tables compressed. |
+| `11_AML_GenAI_VAE_GAN.pdf` | Chapter 8 | 145 | ~100% | Diffusion appears only in the taxonomy; acknowledgements skipped. |
+| `Diffusion_and Flow_Matching_AML.pdf` | Chapter 9 | 86 | ~100% | Motivation and resource slides are compressed; all technical sections covered. |
+| `13_AML_HypImageText.pdf` | Chapter 10 | 55 | ~100% | Opening recap, references, and thank-you slide compressed. |
+| `14_AML_GCN.pdf` | Chapter 11 | 64 | ~100% | Case-study introduction and further readings compressed. |
 
 ---
 
@@ -182,6 +186,90 @@ Page numbers are **PDF pages of the deck**, not the printed slide numbers at the
 
 ---
 
+## Deck 11 — Generative Models (Chapter 8)
+
+| Slides | Lecture content | Book location | Status |
+|---|---|---|---|
+| 1--10 | Supervised vs unsupervised learning, clustering, PCA, density estimation | 8.1 | Complete |
+| 11--31 | What is a generative model, conditional models, generative vs discriminative, Bayes' rule | 8.1 | Complete |
+| 32--34 | Why generative models: ambiguity, language, text-to-image, video | 8.1 | Complete |
+| 35--41 | Taxonomy of generative models | 8.2 | Complete |
+| 42--46 | Maximum likelihood estimation | 8.3.1 | Complete |
+| 47--53 | Autoregressive models, chain rule, LLMs, PixelRNN/PixelCNN | 8.3.2 | Complete |
+| 54--69 | Autoencoders, bottleneck, PCA, AE pros and cons | 8.4 | Complete |
+| 70--90 | VAE probabilistic model, intractable likelihood and posterior | 8.5.1--8.5.2 | Complete |
+| 91--101 | ELBO derivation and interpretation | 8.5.3 | Complete |
+| 102--112 | VAE training, reparameterization, reconstruction/KL tension | 8.5.4--8.5.6 | Complete |
+| 113--114 | VAE sampling and disentangling | 8.5.7 | Complete |
+| 115--119 | Recap slides for supervised/unsupervised, generative/discriminative, AR, VAE, taxonomy | 8.8 | Replaced by the standard `Recap: Key Concepts` table |
+| 120--144 | GAN setup, minimax objective, optimal discriminator, non-saturating loss, DC-GAN, pros/cons | 8.6 | Complete |
+| 145 | Acknowledgements | — | Skipped |
+
+---
+
+## Deck — Diffusion and Flow Matching (Chapter 9)
+
+| Slides | Lecture content | Book location | Status |
+|---|---|---|---|
+| 1--7 | Why diffusion, applications, disclaimer, resources | 9.1 | Compressed |
+| 8--14 | Generative modeling, sampling from a known distribution, image distribution | 9.1 | Complete |
+| 15--17 | Score function, Tweedie's formula, difficulty of denoising | 9.1 | Complete |
+| 18--27 | Langevin dynamics, discretization, denoiser update, slow sampling | 9.2 | Complete |
+| 28--35 | Score accuracy, manifold hypothesis, annealed Langevin | 9.2 | Complete |
+| 36--41 | DDPM forward process, Gaussian reverse process | 9.3 | Complete |
+| 42--46 | Conditional generation, classifier guidance, classifier-free guidance | 9.4 | Complete |
+| 47--52 | Pixel diffusion cost, latent diffusion, two-stage training | 9.5.1 | Complete |
+| 53--61 | Diffusion Transformer, patchify, adaLN-Zero, conditioning | 9.5.2 | Complete |
+| 62--70 | Trajectories, vector fields, ODEs, diffusion versus flow | 9.6.1 | Complete |
+| 71--73 | Conditional/marginal paths, optimal-transport path, training loss | 9.6.2 | Complete |
+| 74--77 | Stable Diffusion 3, multimodal joint attention | 9.6.3 | Complete |
+| 78--85 | Out-of-distribution editing, flow inversion, inversion for editing | 9.7 | Complete |
+| 86 | Questions | — | Skipped |
+
+---
+
+## Deck 13 — CLIP and Hyperbolic Image-Text (Chapter 10)
+
+| Slides | Lecture content | Book location | Status |
+|---|---|---|---|
+| 1--4 | Motivation and lesson outline | 10.1 | Compressed |
+| 5--6 | SimCLR objective recap | 10.1 | Complete |
+| 7--11 | CLIP objective, shared space, training data, transfer | 10.1 | Complete |
+| 12--16 | Zero-shot classification, prompts, prompt ensembling | 10.2 | Complete |
+| 17--18 | CLIP results and scaling | 10.2 | Complete |
+| 19 | Transition to hyperbolic space | 10.3 | Complete |
+| 20--23 | Hierarchy of images and texts, Lorentz model formulas | 10.3.1--10.3.2 | Complete |
+| 24--27 | MERU, entailment loss, results, qualitative traversal | 10.3.3 | Complete |
+| 28--34 | Beyond global alignment, boxes, proposed hierarchy | 10.4.1 | Complete |
+| 35--37 | HyCoCLIP, box generation | 10.4.2 | Complete |
+| 38--41 | Hierarchical entailment loss, inter-modal and intra-modal terms | 10.4.3 | Complete |
+| 42--51 | Data, zero-shot, retrieval, hierarchical metrics, detection, interpretability | 10.4.3 | Complete |
+| 52--55 | Final remarks, references, thank you | 10.5 | Complete; references compressed |
+
+---
+
+## Deck 14 — Graph Neural Networks (Chapter 11)
+
+| Slides | Lecture content | Book location | Status |
+|---|---|---|---|
+| 1--13 | Case studies: earthquake stress, trajectories, pose; graph input; encoder--decoder | 11.1 | Compressed |
+| 14 | Graph notation: vertices, adjacency, features, neighbors | 11.1 | Complete |
+| 15--22 | From CNN to graph message passing, neighborhood aggregation | 11.2.1 | Complete |
+| 23--25 | GCN update, weight matrices, training loss | 11.2.2--11.2.3 | Complete |
+| 26--28 | Matrix form, sparse operations, classical GCN with self-loops | 11.2.2 | Complete |
+| 29 | Supervised and unsupervised settings | 11.2.3 | Complete |
+| 30--35 | GAT attention coefficients, softmax, attention mechanism, multi-head, advantages | 11.3 | Complete |
+| 36--38 | General GNN layer design, stacking layers | 11.4.1 | Complete |
+| 39--42 | Over-smoothing, receptive field, overlap | 11.4.2 | Complete |
+| 43--45 | Number of layers, deeper MLPs, pre/post layers | 11.4.3 | Complete |
+| 46--49 | Skip connections, mixture of models, jumping knowledge | 11.4.3 | Complete |
+| 50 | General GNN perspective | 11.4 | Complete |
+| 51--57 | Pose forecasting, STS-GCN graph, factorization, attention relation | 11.5 | Complete |
+| 58--62 | Benchmarks, evaluation, learned adjacencies | 11.5.3 | Complete |
+| 63--64 | Further readings, thank you | — | Compressed |
+
+---
+
 ## Residual gaps inside mapped decks
 
 These are slides inside decks that are already in the book, but whose content is only partially developed or intentionally compressed.
@@ -206,7 +294,6 @@ These are slides inside decks that are already in the book, but whose content is
 |---|---|
 | `01_AMLCV_intro.pdf` | Non-technical course introduction. |
 | `04_AMLCV_Pytorch_recap.pdf` | Practical PyTorch tutorial, excluded by decision. |
-| `11_AML_GenAI_VAE_GAN.pdf` | Future chapter. |
 
 ## Reading the status column
 

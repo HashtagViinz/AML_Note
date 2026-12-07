@@ -18,9 +18,12 @@ The lecture slide decks in `AML/` are the source of truth for topic coverage. Th
 | `08_AML_Detection_Segmentation.pdf` | Detection and segmentation | Chapter 6 | Included and revised. |
 | `09_AML_SSL.pdf` | Self-supervised learning | Chapter 5 | Included and revised. |
 | `10_AML_HyperbolicLearning.pdf` | Hyperbolic learning | Chapter 7 | Included and revised. |
-| `11_AML_GenAI_VAE_GAN.pdf` | Generative AI: VAE and GAN | Future chapter | Not yet in the manual. |
+| `11_AML_GenAI_VAE_GAN.pdf` | Generative models: autoregressive, VAE, GAN | Chapter 8 | Included and revised. |
+| `Diffusion_and Flow_Matching_AML.pdf` | Diffusion models and flow matching | Chapter 9 | Included and revised. |
+| `13_AML_HypImageText.pdf` | CLIP and hyperbolic image-text alignment (updated version of deck 12) | Chapter 10 | Included and revised. |
+| `14_AML_GCN.pdf` | Graph neural networks | Chapter 11 | Included and revised. |
 
-Do not confuse these decks with older versions from a previous year. Update this table if the deck naming changes.
+Do not confuse these decks with older versions from a previous year. `12_AML_HypImageText.pdf` is the previous version of `13_AML_HypImageText.pdf` and is superseded by it. Update this table if the deck naming changes.
 
 ## Chapter labels
 
@@ -33,6 +36,10 @@ Do not confuse these decks with older versions from a previous year. Update this
 | 5 | `ch:self_supervised_learning` | `Chapters/Chapter5.tex` |
 | 6 | `ch:detection_segmentation` | `Chapters/Chapter6.tex` |
 | 7 | `ch:hyperbolic_learning` | `Chapters/Chapter7.tex` |
+| 8 | `ch:generative_models` | `Chapters/Chapter8.tex` |
+| 9 | `ch:diffusion_flow` | `Chapters/Chapter9.tex` |
+| 10 | `ch:clip_hyperbolic` | `Chapters/Chapter10.tex` |
+| 11 | `ch:gnn` | `Chapters/Chapter11.tex` |
 
 ## Rules
 

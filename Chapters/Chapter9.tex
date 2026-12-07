@@ -1,0 +1,473 @@
+% ATTENZIONE: Nei file secondari NON devi inserire \begin{document} o \end{document}.
+\newpage
+
+\chapterimage{Pictures/Indice.png}
+\chapter{Diffusion Models and Flow Matching}\label{ch:diffusion_flow}
+
+\begin{ExamFocusBox}
+\textbf{High-yield oral-exam topics:}
+\begin{itemize}[nosep, leftmargin=*]
+    \item the score function and Tweedie's formula;
+    \item Langevin dynamics and annealed Langevin;
+    \item DDPM: forward process, reverse process, training loss, and sampling;
+    \item classifier guidance and classifier-free guidance;
+    \item latent diffusion and Diffusion Transformers (DiTs);
+    \item flow matching: ODE, vector field, optimal-transport path, and training loss;
+    \item Stable Diffusion 3 and multimodal joint attention;
+    \item inversion of a flow model for image editing.
+\end{itemize}
+\textbf{Exam angle:} be ready to explain why the score replaces the density, write the DDPM forward/reverse equations, and compare diffusion (SDE) with flow matching (ODE).
+\end{ExamFocusBox}
+
+\section{From Densities to Scores}
+
+A generative model learns the distribution $p(X)$ of a dataset and then samples from it. For images, $p(X)$ lives in a very high-dimensional space and is never available in closed form. Knowing $p(X)$ would solve classification, recognition, and segmentation, but knowing the density is not the same as being able to sample from it.
+
+Diffusion models avoid modeling $p(X)$ directly. They use its \textbf{score}, the gradient of the log-density:
+\begin{equation}
+    s(x)=\nabla_x\log p(x).
+\end{equation}
+The score is a vector field: at every point $x$ it points in the direction in which the density grows fastest. If we can estimate this field, we can move samples towards high-density regions without ever evaluating $p(x)$.
+
+The bridge between denoising and the score is \textbf{Tweedie's formula}. Let
+\begin{equation}
+    y=x+v,
+    \qquad
+    v\sim\mathcal{N}(0,\sigma^2 I),
+\end{equation}
+be a noisy observation of a clean signal $x$. Then the optimal Bayesian denoiser is
+\begin{equation}
+    \mathbb{E}[x\mid y]
+    =
+    y+\sigma^2\nabla_y\log p(y).
+\end{equation}
+Equivalently,
+\begin{equation}
+    \sigma^2\nabla_y\log p(y)
+    =
+    \mathbb{E}[x\mid y]-y
+    \approx
+    -v.
+\end{equation}
+The score of the noisy distribution is therefore the residual between the noisy input and its denoised version. This is the key identity: a neural network trained to denoise also estimates the score,
+\begin{equation}
+    \nabla_y\log p(y)
+    \approx
+    \frac{D_\theta(y,\sigma)-y}{\sigma^2},
+\end{equation}
+where $D_\theta(y,\sigma)\approx\mathbb{E}[x\mid y]$ is the denoiser.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{Pictures/diff_score.png}
+    \caption{The score function and Tweedie's formula (from course slides~\cite{facchiano2026diffusion}). The optimal denoiser is the posterior mean; the score is the normalized denoising residual.}\label{fig:diff_score}
+\end{figure}
+
+Denoising is hard in general---recovering two unknown numbers from their sum is ill-posed---but deep networks can learn the posterior mean from data. This is the step that made diffusion practical.
+
+\section{Langevin Dynamics}
+
+If the score is known, samples can be generated with \textbf{Langevin dynamics}. In continuous time,
+\begin{equation}
+    dx_t=\nabla_x\log p(x_t)\,dt+\sqrt{2}\,dW_t,
+\end{equation}
+where $W_t$ is a Wiener process (Brownian motion). The first term climbs the density; the second term injects noise so that the process explores the distribution instead of collapsing to its mode.
+
+In discrete time, with step size $\tau$,
+\begin{equation}
+    x_{k+1}
+    =
+    x_k+\tau\,\nabla_x\log p(x_k)+\sqrt{2\tau}\,z_k,
+    \qquad
+    z_k\sim\mathcal{N}(0,I).
+\end{equation}
+Substituting the denoiser estimate of the score gives the practical update
+\begin{equation}
+    x_{k+1}
+    =
+    x_k+\frac{\tau}{\sigma^2}\left[D_\theta(x_k,\sigma)-x_k\right]
+    +\sqrt{2\tau}\,z_k.
+\end{equation}
+
+This works, but it is slow: plain Langevin dynamics may need more than $10^5$ iterations. The reason is that the score is reliable only in high-density regions. The \textbf{manifold hypothesis} says that natural images concentrate near a low-dimensional manifold; away from it, the score is poorly estimated. Starting from pure noise, most of the trajectory lies in low-density regions where the denoiser is inaccurate.
+
+The remedy is \textbf{annealed Langevin dynamics}~\cite{song2019generative}. Instead of a single noise level $\sigma$, use a decreasing sequence
+\begin{equation}
+    \sigma_1>\sigma_2>\cdots>\sigma_L,
+\end{equation}
+and run a few Langevin steps at each level. Large $\sigma$ smooths the distribution and makes the score accurate far from the data; small $\sigma$ sharpens the samples. The same idea reduces the number of iterations from about $10^5$ to about $10^3$, and it is the conceptual ancestor of DDPM.
+
+\begin{Notebox}
+\textbf{Why annealing helps:} convolving $p(X)$ with Gaussian noise, $p_\sigma=p\ast\mathcal{N}(0,\sigma^2I)$, fills the low-density regions. The score of $p_\sigma$ is accurate everywhere, but the corresponding distribution is blurred. Annealing starts from a large $\sigma$ where the score is reliable and gradually reduces the noise, so the final samples are sharp.
+\end{Notebox}
+
+\section{Denoising Diffusion Probabilistic Models}
+
+\subsection{The Forward Process}
+
+DDPM~\cite{ho2020denoising} defines a fixed \textbf{forward process} that gradually destroys the image by adding Gaussian noise:
+\begin{equation}
+    x_t=\sqrt{1-\beta_t}\,x_{t-1}+\sqrt{\beta_t}\,v_t,
+    \qquad
+    v_t\sim\mathcal{N}(0,I),
+\end{equation}
+with a variance schedule $\beta_1,\dots,\beta_T$. Equivalently,
+\begin{equation}
+    q(x_t\mid x_{t-1})
+    =
+    \mathcal{N}\left(\sqrt{1-\beta_t}\,x_{t-1},\,\beta_t I\right).
+\end{equation}
+The forward process has no learnable parameters and is easy to sample from.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{Pictures/diff_forward.png}
+    \caption{DDPM forward process (from course slides~\cite{facchiano2026diffusion}). A clean image is progressively corrupted with Gaussian noise until it becomes indistinguishable from noise.}\label{fig:diff_forward}
+\end{figure}
+
+Let $\alpha_t=1-\beta_t$ and $\bar\alpha_t=\prod_{s=1}^{t}\alpha_s$. Because the composition of Gaussian transitions is Gaussian, the process has the closed form
+\begin{equation}
+    q(x_t\mid x_0)
+    =
+    \mathcal{N}\left(\sqrt{\bar\alpha_t}\,x_0,\,
+    (1-\bar\alpha_t)I\right).
+\end{equation}
+This is what makes training efficient: we can jump directly to any noise level $t$ without simulating all previous steps.
+
+\subsection{The Reverse Process}
+
+The \textbf{reverse process} goes from noise back to data:
+\begin{equation}
+    p_\theta(x_{t-1}\mid x_t)
+    =
+    \mathcal{N}\left(\mu_\theta(x_t,t),\,\Sigma_\theta(x_t,t)\right).
+\end{equation}
+A classical result (Feller, 1949) says that if the forward process is slow enough, the reverse process is also Gaussian. DDPM exploits this: the network only has to predict the mean and covariance of a Gaussian at each step.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{Pictures/diff_reverse.png}
+    \caption{DDPM reverse process (from course slides~\cite{facchiano2026diffusion}). Starting from noise, the learned model removes one noise level at a time and recovers a clean image.}\label{fig:diff_reverse}
+\end{figure}
+
+For the variance schedule used in DDPM, the reverse variance is
+\begin{equation}
+    \Sigma_\theta(x_t,t)
+    =
+    \frac{1-\bar\alpha_{t-1}}{1-\bar\alpha_t}\,\beta_t\,I,
+\end{equation}
+which is fixed rather than learned. (The slide writes $\alpha_t$ in this fraction; the standard DDPM notation uses the cumulative product $\bar\alpha_t$.) The mean is parameterized through the noise prediction:
+\begin{equation}
+    \mu_\theta(x_t,t)
+    =
+    \frac{1}{\sqrt{\alpha_t}}
+    \left(
+    x_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,
+    \varepsilon_\theta(x_t,t)
+    \right).
+\end{equation}
+The network $\varepsilon_\theta(x_t,t)$ predicts the noise that produced $x_t$ from $x_0$. In practice this is the standard DDPM parameterization.
+
+\subsection{Training and Sampling}
+
+Training minimizes the noise-prediction loss
+\begin{equation}
+    \mathcal{L}_{\text{DDPM}}
+    =
+    \mathbb{E}_{t,x_0,\varepsilon}
+    \left[
+    \left\|
+    \varepsilon
+    -
+    \varepsilon_\theta\left(
+    \sqrt{\bar\alpha_t}\,x_0+\sqrt{1-\bar\alpha_t}\,\varepsilon,\,t
+    \right)
+    \right\|^2
+    \right],
+\end{equation}
+where $t$ is sampled uniformly from $\{1,\dots,T\}$ and $\varepsilon\sim\mathcal{N}(0,I)$. The input to the network is a noisy image at a random noise level; the target is the noise that produced it. This is a denoising objective, and by Tweedie's formula it is equivalent to learning the score.
+
+Sampling starts from pure noise $x_T\sim\mathcal{N}(0,I)$ and applies the reverse step for $t=T,T-1,\dots,1$:
+\begin{equation}
+    x_{t-1}
+    =
+    \frac{1}{\sqrt{\alpha_t}}
+    \left(
+    x_t-\frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\,
+    \varepsilon_\theta(x_t,t)
+    \right)
+    +
+    \sigma_t z,
+    \qquad
+    z\sim\mathcal{N}(0,I),
+\end{equation}
+with $\sigma_t^2=\beta_t$ or the fixed reverse variance above. The stochastic term is what makes the trajectory a diffusion process rather than a deterministic denoiser.
+
+\begin{Notebox}
+\textbf{The one-line summary of DDPM:} destroy the data with a fixed Gaussian forward process, learn a network that predicts the noise at any step, and run the same process backwards to generate new samples.
+\end{Notebox}
+
+\section{Guidance}
+
+A diffusion model samples from $p(x)$. To generate an image from a text prompt, we need to sample from the conditional distribution $p(x\mid c)$. Bayes' rule gives
+\begin{equation}
+    \nabla_x\log p(x\mid c)
+    =
+    \nabla_x\log p(c\mid x)
+    +
+    \nabla_x\log p(x).
+\end{equation}
+The first term is the gradient of a classifier that predicts the condition $c$ from a noisy image; the second is the unconditional score.
+
+\textbf{Classifier guidance}~\cite{dhariwal2021diffusion} adds a scaled classifier gradient to the Langevin update:
+\begin{equation}
+    x_{k+1}
+    =
+    x_k+\tau\left(
+    \nabla_x\log p(x_k)
+    +
+    s\,\nabla_x\log p(c\mid x_k)
+    \right)
+    +
+    \sqrt{2\tau}\,z_k,
+\end{equation}
+where $s$ is the guidance scale. A larger $s$ produces samples that match the condition more strongly but reduces diversity.
+
+Classifier guidance requires a separate classifier trained on noisy images, and gradients of classifiers can be unreliable. \textbf{Classifier-free guidance}~\cite{ho2022classifier} removes the classifier. The network is trained both conditionally and unconditionally, and at sampling time the two predictions are combined:
+\begin{equation}
+    \hat{\varepsilon}_\theta(x,t,c)
+    =
+    \varepsilon_\theta(x,t,\varnothing)
+    +
+    s\left(
+    \varepsilon_\theta(x,t,c)
+    -
+    \varepsilon_\theta(x,t,\varnothing)
+    \right),
+\end{equation}
+where $\varnothing$ is the empty condition. The difference between the conditional and unconditional noise predictions plays the role of the classifier gradient. This is the standard guidance mechanism in modern text-to-image diffusion models.
+
+\begin{Notebox}
+\textbf{Guidance in one sentence:} push the sample in the direction that makes the condition more likely, and use a scale $s$ to trade off prompt adherence against sample diversity.
+\end{Notebox}
+
+\section{Latent Diffusion and Diffusion Transformers}
+
+\subsection{Why Latent Diffusion}
+
+Running diffusion directly in pixel space is expensive. A $1024\times1024$ image has millions of dimensions, and the denoiser must be evaluated at every one of the $N$ reverse steps. Training the most powerful pixel-space models took hundreds of GPU days, and generating 50k samples could take about five days on a single A100.
+
+\textbf{Latent diffusion} moves the process into a compressed latent space. A pretrained autoencoder provides an encoder $\mathcal{E}$ and a decoder $\mathcal{D}$:
+\begin{equation}
+    z=\mathcal{E}(x),
+    \qquad
+    \hat{x}=\mathcal{D}(z).
+\end{equation}
+The autoencoder is trained first and then frozen. Diffusion is trained in the latent space,
+\begin{equation}
+    \mathcal{L}_{\text{LDM}}
+    =
+    \mathbb{E}_{\mathcal{E}(x),\varepsilon,t}
+    \left[
+    \left\|
+    \varepsilon
+    -
+    \varepsilon_\theta\left(z_t,t,\tau_\theta(c)\right)
+    \right\|^2
+    \right],
+\end{equation}
+and the decoder maps the final latent back to pixels. This is a two-stage pipeline: autoencoder reconstruction, then latent diffusion.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{Pictures/diff_latent.png}
+    \caption{Latent diffusion (from course slides~\cite{facchiano2026diffusion, rombach2022high}). The autoencoder is frozen; the diffusion model operates in the latent space and is conditioned through cross-attention.}\label{fig:diff_latent}
+\end{figure}
+
+Conditioning enters through cross-attention. The latent features provide the queries, and the condition (text, semantic map, image embedding) provides keys and values. This is the mechanism that lets a single latent diffusion model handle text-to-image, layout-to-image, and other conditional tasks.
+
+\subsection{Diffusion Transformers}
+
+The denoiser can be a U-Net or a Transformer. A \textbf{Diffusion Transformer} (DiT) replaces the U-Net with a Transformer over latent patches:
+\begin{enumerate}[leftmargin=*]
+    \item patchify the latent into a sequence of tokens;
+    \item add positional embeddings;
+    \item process the tokens with Transformer blocks;
+    \item condition each block on the time step and on the class or text.
+\end{enumerate}
+
+The standard DiT block uses \textbf{adaLN-Zero}: layer normalization is modulated by a scale and shift predicted from the conditioning vector,
+\begin{equation}
+    x' = x+\alpha_1\odot
+    \operatorname{Attn}\left((1+\gamma_1)\operatorname{LN}(x)+\beta_1\right),
+\end{equation}
+followed by a second modulated MLP. The parameters $\alpha,\gamma,\beta$ are functions of the time step and condition. This gives the network a cheap and stable way to inject $t$ and $c$ into every block.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{Pictures/diff_dit.png}
+    \caption{Latent Diffusion Transformer and the DiT block with adaLN-Zero (from course slides~\cite{facchiano2026diffusion, peebles2023scalable}). The latent is patchified, and the time step and condition modulate layer normalization in every block.}\label{fig:diff_dit}
+\end{figure}
+
+\section{Flow Matching}
+
+\subsection{Generative Modeling with ODEs}
+
+Flow matching~\cite{lipman2023flow} replaces the stochastic diffusion process with a deterministic ordinary differential equation. A \textbf{trajectory} is a function of time $t\mapsto x_t$, and a \textbf{vector field} assigns a direction to every location and time,
+\begin{equation}
+    (x,t)\mapsto u_t(x).
+\end{equation}
+An ODE is specified by an initial condition and the velocity
+\begin{equation}
+    \frac{d}{dt}x_t=u_t(x_t).
+\end{equation}
+If $u_t$ is continuously differentiable with bounded derivatives, the ODE has a unique solution.
+
+For generative modeling, we want a vector field that transports a simple initial distribution $p_{\text{init}}$ (usually a standard Gaussian) into the data distribution $p_{\text{data}}$. Sampling means integrating the ODE from $t=0$ to $t=1$:
+\begin{equation}
+    x_0\sim p_{\text{init}},
+    \qquad
+    \frac{d}{dt}x_t=u_t(x_t).
+\end{equation}
+Diffusion can also be written as an ODE (the probability-flow ODE), but flow matching learns the velocity field directly.
+
+\subsection{Conditional and Marginal Paths}
+
+The ideal target is the \textbf{marginal} vector field that transports the whole distribution. It is intractable, because it requires averaging over all data points. Flow matching instead trains on a \textbf{conditional} path: for each data point $z$ and each noise sample $\varepsilon$, define a simple interpolation
+\begin{equation}
+    x_t=(1-t)\varepsilon+t z,
+    \qquad
+    t\in[0,1].
+\end{equation}
+At $t=0$ this is pure noise; at $t=1$ it is the data point. The conditional velocity is constant along the path:
+\begin{equation}
+    \frac{d}{dt}x_t=z-\varepsilon.
+\end{equation}
+The network $u_\theta(x_t,t)$ is trained to predict this velocity:
+\begin{equation}
+    \mathcal{L}_{\text{FM}}
+    =
+    \mathbb{E}_{t,z,\varepsilon}
+    \left[
+    \left\|
+    u_\theta(x_t,t)-(z-\varepsilon)
+    \right\|^2
+    \right].
+\end{equation}
+This is the \textbf{optimal-transport path}: it connects noise and data along a straight line, which is simple to sample from and reduces the number of integration steps.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{Pictures/diff_flow_ot.png}
+    \caption{Flow matching with the optimal-transport path (from course slides~\cite{facchiano2026diffusion}). The interpolation $x_t=(1-t)\varepsilon+tz$ has constant velocity $z-\varepsilon$, which is the training target.}\label{fig:diff_flow_ot}
+\end{figure}
+
+At sampling time, start from $\varepsilon\sim\mathcal{N}(0,I)$ and integrate the learned field with a numerical solver:
+\begin{equation}
+    x_{k+1}=x_k+\Delta t\,u_\theta(x_k,t_k).
+\end{equation}
+Because the path is nearly straight, a few Euler or Runge--Kutta steps often suffice, which makes flow matching faster than diffusion at inference.
+
+\subsection{Stable Diffusion 3 and Multimodal Joint Attention}
+
+Stable Diffusion 3 scales flow matching to large text-to-image models. Its backbone is a \textbf{Multimodal Diffusion Transformer} (MMDiT) that processes text tokens and image tokens with a shared attention mechanism.
+
+In standard cross-attention, the image tokens provide queries and the text tokens provide keys and values. In \textbf{joint attention}, text and image tokens are concatenated and attend to each other:
+\begin{equation}
+    \operatorname{Attn}
+    \left(
+    [c_l;x_l]
+    \right),
+\end{equation}
+followed by separate MLPs for the two modalities. This gives the text and the image a shared representation at every layer, which improves prompt following and text rendering.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{Pictures/diff_mmdit.png}
+    \caption{Cross-attention versus multimodal joint attention (from course slides~\cite{facchiano2026diffusion, esser2024scaling}). MMDiT lets text and image tokens attend jointly and then processes each modality with its own MLP.}\label{fig:diff_mmdit}
+\end{figure}
+
+\section{Inversion and Image Editing}
+
+A flow model is an ODE, and an ODE with a smooth vector field is invertible in principle. If we integrate forward from noise to data, we can integrate backward from data to noise. This gives a way to edit a real image:
+\begin{enumerate}[leftmargin=*]
+    \item encode the image $z$ into its noise representation $\varepsilon_{\text{inv}}$ by integrating the ODE backwards;
+    \item modify the condition (for example, add an object or change the text);
+    \item integrate forward from $\varepsilon_{\text{inv}}$ with the new condition to obtain the edited image $z_{\text{edit}}$.
+\end{enumerate}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.78\textwidth]{Pictures/diff_edit.png}
+    \caption{Image editing by inverting the flow (from course slides~\cite{facchiano2026diffusion}). The image is mapped back to noise, the condition is changed, and the model is integrated forward to the edited image.}\label{fig:diff_edit}
+\end{figure}
+
+In theory the inversion is exact. In practice, a naive Euler inversion accumulates numerical errors, especially when the vector field is stiff. Better inversion schemes use finer solvers or learned inverses. Editing without explicit inversion is also possible, but the inversion view explains why flow models are attractive for editing: the same network that generates an image can also return it to noise.
+
+\section{Diffusion versus Flow Matching}
+
+Table~\ref{tab:diff_vs_flow} summarizes the two families. They share the same goal---transport noise to data---but diffusion uses a stochastic process and flow matching uses a deterministic ODE.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{0.14\textwidth} p{0.22\textwidth} p{0.22\textwidth} p{0.30\textwidth}}
+\toprule
+\textbf{Property} & \textbf{Diffusion} & \textbf{Flow matching} & \textbf{Consequence} \\
+\midrule
+Process & stochastic SDE & deterministic ODE & different samplers and inversion properties \\
+Learned quantity & score / noise & velocity field & both are regression targets \\
+Typical steps & hundreds to thousands & tens to hundreds & flow is faster at inference \\
+Inversion & approximate & exact in theory & flow is attractive for editing \\
+Guidance & classifier or classifier-free & classifier-free & same conditioning principle \\
+Examples & DDPM, Stable Diffusion & Rectified Flow, Stable Diffusion 3 & flow matching is the newer scaling recipe \\
+\bottomrule
+\end{tabular}
+\caption{Diffusion versus flow matching.}\label{tab:diff_vs_flow}
+\end{table}
+
+The two views are not unrelated: a diffusion process has a probability-flow ODE that transports the same distributions deterministically. Flow matching makes this ODE the primary object and learns it directly, which is why it can use straighter paths and fewer steps.
+
+\newpage
+\section{Recap: Key Concepts}
+
+Diffusion models generate data by learning to reverse a noise process. The score is the gradient of the log-density, Tweedie's formula turns a denoiser into a score estimator, and Langevin dynamics turns the score into a sampler. DDPM makes this practical with a fixed Gaussian forward process and a learned Gaussian reverse process. Latent diffusion and DiTs make it scalable, and guidance makes it conditional. Flow matching replaces the stochastic process with a deterministic ODE and learns a velocity field, which gives straighter paths, faster sampling, and exact inversion for editing.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{p{0.17\textwidth} p{0.30\textwidth} p{0.41\textwidth}}
+\toprule
+\textbf{Concept} & \textbf{Key idea} & \textbf{Formula / rule} \\
+\midrule
+Score & Gradient of the log-density & $s(x)=\nabla_x\log p(x)$ \\
+Tweedie & Denoiser gives the score & $\mathbb{E}[x\mid y]=y+\sigma^2\nabla_y\log p(y)$ \\
+Denoiser score & Normalized denoising residual & $\nabla\log p\approx(D_\theta(y,\sigma)-y)/\sigma^2$ \\
+Langevin & Score ascent plus noise & $x_{k+1}=x_k+\tau s(x_k)+\sqrt{2\tau}z_k$ \\
+Annealed Langevin & Decrease $\sigma$ across stages & $\sigma_1>\cdots>\sigma_L$ \\
+DDPM forward & Add Gaussian noise & $q(x_t\mid x_{t-1})=\mathcal{N}(\sqrt{1-\beta_t}x_{t-1},\beta_t I)$ \\
+DDPM closed form & Jump to any noise level & $q(x_t\mid x_0)=\mathcal{N}(\sqrt{\bar\alpha_t}x_0,(1-\bar\alpha_t)I)$ \\
+DDPM reverse & Learned Gaussian step & $p_\theta(x_{t-1}\mid x_t)=\mathcal{N}(\mu_\theta,\Sigma_\theta)$ \\
+DDPM loss & Predict the added noise & $\mathbb{E}\|\varepsilon-\varepsilon_\theta(x_t,t)\|^2$ \\
+Classifier guidance & Add classifier gradient & $\nabla\log p(x\mid c)=\nabla\log p(c\mid x)+\nabla\log p(x)$ \\
+Classifier-free guidance & Combine conditional and unconditional & $\hat\varepsilon=\varepsilon_\emptyset+s(\varepsilon_c-\varepsilon_\emptyset)$ \\
+Latent diffusion & Diffuse in an autoencoder latent & $z=\mathcal{E}(x)$, diffusion on $z$ \\
+DiT & Transformer denoiser on patches & adaLN-Zero conditioning \\
+Flow ODE & Velocity field transports noise & $dx_t/dt=u_t(x_t)$ \\
+OT path & Straight line from noise to data & $x_t=(1-t)\varepsilon+tz$ \\
+Flow loss & Regress the velocity & $\|u_\theta(x_t,t)-(z-\varepsilon)\|^2$ \\
+Flow sampling & Integrate the ODE & $x_{k+1}=x_k+\Delta t\,u_\theta(x_k,t_k)$ \\
+Flow inversion & Map data back to noise & integrate backwards, edit, integrate forwards \\
+MMDiT & Joint text/image attention & $[c_l;x_l]$ attend jointly \\
+\bottomrule
+\end{tabular}
+\caption{One-page recap of the key concepts in this chapter.}\label{tab:ch9_recap}
+\end{table}
+
+\begin{InsightBox}
+\textbf{The one-sentence version:} diffusion learns the score of a noisy distribution and reverses a stochastic noise process, while flow matching learns a deterministic velocity field that transports noise to data along straight paths; both turn a denoising or regression objective into a generative model.
+\end{InsightBox}

@@ -1,0 +1,303 @@
+% ATTENZIONE: Nei file secondari NON devi inserire \begin{document} o \end{document}.
+\newpage
+
+\chapterimage{Pictures/Indice.png}
+\chapter{Graph Neural Networks}\label{ch:gnn}
+
+\begin{ExamFocusBox}
+\textbf{High-yield oral-exam topics:}
+\begin{itemize}[nosep, leftmargin=*]
+    \item why graph data cannot be represented as a 1D or 2D array;
+    \item the GCN update, its matrix form, and the role of the adjacency matrix;
+    \item graph attention (GAT): attention coefficients, softmax, and multi-head attention;
+    \item receptive field, over-smoothing, and why stacking many GNN layers hurts;
+    \item skip connections and other ways to make a shallow GNN more expressive;
+    \item the space-time-separable GCN (STS-GCN) for human pose forecasting.
+\end{itemize}
+\textbf{Exam angle:} write the GCN and GAT update equations, then explain over-smoothing through the receptive-field argument.
+\end{ExamFocusBox}
+
+\section{Why Graphs?}
+
+Many data types cannot be represented as a 1D sequence or a 2D grid. A social network, a molecule, a skeleton, a crowd, and a sensor network are all graphs: they have \textbf{nodes} and \textbf{edges}, no fixed node ordering, no canonical reference point, and often dynamic or multimodal features. A CNN assumes a regular grid, so it cannot be applied directly.
+
+Graphs appear throughout the lecture as forecasting problems:
+\begin{itemize}[leftmargin=*]
+    \item earthquake prediction, where shear stress at previous times is used to forecast future stress;
+    \item pedestrian trajectory forecasting, where each person is influenced by the surrounding people;
+    \item human pose forecasting, where the joints of a skeleton form a graph and the future joint coordinates must be predicted.
+\end{itemize}
+
+A graph is written as
+\begin{equation}
+    G=(V,E),
+\end{equation}
+where $V$ is the vertex set and $E$ is the edge set. The adjacency matrix $A$ encodes the edges ($A_{vu}=1$ if $u$ and $v$ are connected), $x_v\in\mathbb{R}^{m}$ is the feature vector of node $v$, and $N(v)$ is the set of neighbors of $v$. For a graph with $|V|$ nodes, the features are stacked into a matrix $X\in\mathbb{R}^{|V|\times m}$.
+
+\section{Graph Convolutional Networks}
+
+\subsection{From Convolution to Message Passing}
+
+A single $3\times3$ convolutional layer transforms the features of the eight neighbors of a pixel and combines them with a weighted sum. A graph convolution does the same thing on an irregular neighborhood:
+\begin{enumerate}[leftmargin=*]
+    \item transform each neighbor message, $W h_u$;
+    \item aggregate the transformed messages, for example by averaging;
+    \item apply a nonlinearity.
+\end{enumerate}
+The neighborhood of a node defines its own \textbf{computation graph}: the node aggregates information from its neighbors, each neighbor aggregates from its own neighbors, and after $L$ layers the embedding depends on the $L$-hop neighborhood.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{Pictures/gcn_aggregation.png}
+    \caption{Neighborhood aggregation (from course slides~\cite{galasso2026gnn}). The target node averages the messages of its neighbors and applies a neural network.}\label{fig:gcn_aggregation}
+\end{figure}
+
+\subsection{The GCN Update}
+
+The basic GCN layer~\cite{kipf2017semi} is
+\begin{equation}
+    h_v^{(0)}=x_v,
+    \qquad
+    h_v^{(l+1)}
+    =
+    \sigma\left(
+    W_l\sum_{u\in N(v)}\frac{h_u^{(l)}}{|N(v)|}
+    +
+    B_l h_v^{(l)}
+    \right),
+\end{equation}
+where $W_l$ transforms the neighbor messages, $B_l$ transforms the node itself, $|N(v)|$ is the number of neighbors, and $\sigma$ is a nonlinearity such as ReLU. The first term aggregates the neighborhood; the second term preserves the node's own information. The final embedding is
+\begin{equation}
+    z_v=h_v^{(L)}.
+\end{equation}
+
+The same update can be written in matrix form. Let $H^{(l)}\in\mathbb{R}^{|V|\times d_l}$ be the matrix of hidden embeddings and let $D$ be the diagonal degree matrix, $D_{vv}=|N(v)|$. Since averaging over the neighborhood is multiplication by $D^{-1}A$,
+\begin{equation}
+    H^{(l+1)}
+    =
+    \sigma\left(
+    \tilde{A}H^{(l)}W_l^\top
+    +
+    H^{(l)}B_l^\top
+    \right),
+    \qquad
+    \tilde{A}=D^{-1}A.
+\end{equation}
+The matrix $\tilde{A}$ is sparse, so the update can be computed with sparse matrix multiplication. This is why GCNs scale to large graphs.
+
+The classical GCN form adds self-loops and shares the self-transformation with the neighbor transformation. Set $A'=A+I$ and use the same weight matrix:
+\begin{equation}
+    H^{(l+1)}
+    =
+    \sigma\left(
+    \tilde{A}H^{(l)}W_l^\top
+    \right),
+    \qquad
+    \tilde{A}=D^{-1}A'.
+\end{equation}
+Some implementations use the symmetric normalization $D^{-1/2}A'D^{-1/2}$ instead of $D^{-1}A'$; both are valid choices, and the lecture uses the random-walk normalization $D^{-1}A'$.
+
+\subsection{Training}
+
+The node embedding $z_v$ is a function of the input graph. In a \textbf{supervised} setting, a loss is defined on the embeddings,
+\begin{equation}
+    \min_\Theta\;
+    \mathcal{L}\left(y,\,f(z_v)\right),
+\end{equation}
+where $y$ is the node label and $\mathcal{L}$ is an L2 loss for regression or a cross-entropy for classification. In an \textbf{unsupervised} setting, no node labels are available, and the graph structure itself is used as supervision (for example, nearby nodes should have similar embeddings).
+
+\section{Graph Attention Networks}
+
+\subsection{Attention over Neighbors}
+
+Plain GCN aggregation gives the same weight to every neighbor (after degree normalization). A \textbf{Graph Attention Network} (GAT)~\cite{velickovic2018graph} learns how much each neighbor matters. For an edge $(v,u)$, an attention coefficient is computed from the transformed features:
+\begin{equation}
+    e_{vu}
+    =
+    a\left(W h_u^{(l-1)},\,W h_v^{(l-1)}\right),
+\end{equation}
+where $a$ is a small neural network. The coefficients are normalized over the neighborhood with a softmax:
+\begin{equation}
+    \alpha_{vu}
+    =
+    \frac{\exp(e_{vu})}{\sum_{k\in N(v)}\exp(e_{vk})},
+    \qquad
+    \sum_{u\in N(v)}\alpha_{vu}=1.
+\end{equation}
+The new embedding is the weighted sum
+\begin{equation}
+    h_v^{(l)}
+    =
+    \sigma\left(
+    \sum_{u\in N(v)}
+    \alpha_{vu}\,W^{(l)}h_u^{(l-1)}
+    \right).
+\end{equation}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{Pictures/gat_attention.png}
+    \caption{Graph attention (from course slides~\cite{galasso2026gnn}). The attention weights $\alpha_{vu}$ are normalized over the neighborhood and used in the weighted sum.}\label{fig:gat_attention}
+\end{figure}
+
+The attention mechanism $a$ is agnostic: a common choice concatenates the two transformed vectors and passes them through a single linear layer,
+\begin{equation}
+    e_{vu}
+    =
+    \operatorname{Linear}
+    \left(
+    \left[W h_u^{(l-1)};\,W h_v^{(l-1)}\right]
+    \right).
+\end{equation}
+The parameters of $a$ are trained jointly with the weight matrices in an end-to-end fashion.
+
+\subsection{Multi-Head Attention}
+
+A single attention head can be unstable. \textbf{Multi-head attention} runs several attention heads with different parameters and aggregates their outputs, either by concatenation or by summation:
+\begin{equation}
+    h_v^{(l)}
+    =
+    \operatorname{AGG}
+    \left(
+    h_v^{(l)[1]},\dots,h_v^{(l)[K]}
+    \right).
+\end{equation}
+Each head can focus on a different relation, which stabilizes training and increases expressiveness.
+
+GAT has several practical advantages: it assigns different importance to different neighbors, the attention coefficients can be computed in parallel over all edges, the aggregation can be parallelized over all nodes, storage is $O(V+E)$ for sparse graphs, the receptive field remains local, and the shared edge-wise mechanism is inductive (it does not depend on the global graph structure).
+
+\section{Stacking, Receptive Fields, and Over-Smoothing}
+
+\subsection{The Receptive Field}
+
+Stacking $L$ GNN layers gives every node a receptive field of $L$ hops. For a 1-layer GNN the receptive field is the immediate neighborhood; for 2 layers it is the 2-hop neighborhood; for 3 layers it is the 3-hop neighborhood. As $L$ grows, the receptive fields of different nodes overlap more and more.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{Pictures/gcn_over_smoothing.png}
+    \caption{Receptive-field overlap (from course slides~\cite{galasso2026gnn}). Two nodes share only one neighbor at 1 hop, about twenty at 2 hops, and almost all nodes at 3 hops.}\label{fig:gcn_over_smoothing}
+\end{figure}
+
+\subsection{Over-Smoothing}
+
+If two nodes have highly overlapping receptive fields, their embeddings are computed from almost the same set of messages, so they become similar. When many GNN layers are stacked, all node embeddings converge to the same value. This is the \textbf{over-smoothing} problem: the network loses the ability to distinguish nodes.
+
+The practical lessons are:
+\begin{itemize}[leftmargin=*]
+    \item be cautious when adding GNN layers; more layers do not always help;
+    \item estimate the receptive field needed for the task, for example from the graph diameter;
+    \item set the number of layers slightly above that receptive field, not unnecessarily large.
+\end{itemize}
+
+\subsection{Keeping a Shallow GNN Expressive}
+
+If the task needs a small number of layers, expressiveness can be increased inside each layer or around the GNN:
+\begin{itemize}[leftmargin=*]
+    \item replace the single linear transformation or aggregation with a deeper MLP;
+    \item add pre-processing MLP layers before the GNN and post-processing MLP layers after it;
+    \item add skip connections.
+\end{itemize}
+
+A GCN layer with a skip connection is
+\begin{equation}
+    h_v^{(l)}
+    =
+    \sigma\left(
+    \sum_{u\in N(v)}
+    W_l\frac{h_u^{(l-1)}}{|N(v)|}
+    +
+    h_v^{(l-1)}
+    \right).
+\end{equation}
+The skip connection makes the layer learn a residual update, exactly as in ResNet. It also creates a mixture of shallow and deep paths: with $N$ skip connections there are $2^N$ possible paths, so the network behaves like an ensemble of models with different depths. This preserves the discriminative information of earlier layers and mitigates over-smoothing. An alternative is \textbf{jumping knowledge}, where the final layer aggregates the embeddings of all previous layers.
+
+\section{Case Study: Space-Time-Separable GCN}
+
+\subsection{Graph Construction}
+
+Human pose forecasting predicts the future coordinates of $V$ joints from $T$ frames of motion history. The STS-GCN model~\cite{sofianos2021space} represents each joint at each observed time as a node:
+\begin{equation}
+    x_{v,t}\in\mathbb{R}^3,
+    \qquad
+    v=1,\dots,V,\quad t=1,\dots,T.
+\end{equation}
+Edges encode both spatial relations (body kinematics) and temporal relations (the same joint across frames), and the full adjacency matrix is
+\begin{equation}
+    A^{st}\in\mathbb{R}^{VT\times VT}.
+\end{equation}
+A GCN layer on this graph is
+\begin{equation}
+    \mathcal{H}^{(l+1)}
+    =
+    \sigma\left(
+    A^{st,(l)}\mathcal{H}^{(l)}W^{(l)}
+    \right).
+\end{equation}
+
+\subsection{Space-Time Factorization}
+
+A full space-time adjacency matrix is large and contains many parameters. STS-GCN factorizes it into a spatial and a temporal component,
+\begin{equation}
+    A^{st}=A^sA^t,
+\end{equation}
+where $A^s$ models the joint relations at a given frame and $A^t$ models the temporal relations for a given joint. The layer becomes
+\begin{equation}
+    \mathcal{H}^{(l+1)}
+    =
+    \sigma\left(
+    A^{s,(l)}A^{t,(l)}\mathcal{H}^{(l)}W^{(l)}
+    \right).
+\end{equation}
+This is analogous to a separable convolution: it bottlenecks the space-time cross-talk and drastically reduces the number of parameters, in the same spirit as MobileNet, Inception, and Xception.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{Pictures/sts_gcn.png}
+    \caption{Space-time-separable GCN (from course slides~\cite{galasso2026gnn, sofianos2021space}). The full adjacency $A^{st}$ is factorized into a spatial matrix $A^s$ and a temporal matrix $A^t$.}\label{fig:sts_gcn}
+\end{figure}
+
+Unlike earlier work that fixed $A^s$ from the kinematic tree or used fully connected matrices, STS-GCN \emph{learns} both $A^s$ and $A^t$ as signed and directed matrices. The learned matrices are interpretable: they show which joints and which time steps the model considers relevant. The factorization also connects to attention: the spatial graph plus temporal attention is closely related to GAT.
+
+\subsection{Encoder--Decoder and Results}
+
+The encoder is a GCN over the space-time graph; the decoder is a temporal convolutional network with $1\times1$ convolutions that maps the $T$ observed frames to $K$ future frames for each joint and channel. The model is trained self-supervised, by forecasting the future motion.
+
+On Human3.6M, AMASS, and 3DPW, STS-GCN is comparable with the state of the art on longer-term predictions while using only about $1.7\%$ of the parameters of the competing models. The learned spatial and temporal adjacency matrices show meaningful structure, which supports the interpretation that the model learns the body's kinematic relations rather than memorizing the training set.
+
+\newpage
+\section{Recap: Key Concepts}
+
+Graph neural networks extend convolution to irregular data by defining a computation graph from each node's neighborhood. GCN aggregates and transforms neighbor messages; GAT learns how much each neighbor matters. Stacking layers expands the receptive field but eventually causes over-smoothing, so shallow architectures, skip connections, and residual paths are essential. STS-GCN applies these ideas to human motion by factorizing a space-time graph into spatial and temporal relations.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{p{0.17\textwidth} p{0.30\textwidth} p{0.41\textwidth}}
+\toprule
+\textbf{Concept} & \textbf{Key idea} & \textbf{Formula / rule} \\
+\midrule
+Graph & Nodes, edges, no fixed order & $G=(V,E)$, $A$, $x_v$ \\
+Graph convolution & Transform and aggregate neighbors & $W\sum_{u\in N(v)}h_u/|N(v)|$ \\
+GCN update & Neighbor term plus self term & $h_v^{l+1}=\sigma(W_l\sum h_u/|N(v)|+B_lh_v^l)$ \\
+Matrix form & Sparse neighborhood averaging & $H^{l+1}=\sigma(\tilde{A}H^lW_l^\top+H^lB_l^\top)$ \\
+Classical GCN & Self-loops, shared weights & $\tilde{A}=D^{-1}(A+I)$ \\
+Training & Loss on node embeddings & supervised or graph-structure unsupervised \\
+GAT coefficients & Attention over neighbors & $e_{vu}=a(Wh_u,Wh_v)$ \\
+GAT weights & Softmax normalization & $\alpha_{vu}=\exp(e_{vu})/\sum_k\exp(e_{vk})$ \\
+GAT update & Weighted neighbor sum & $h_v^l=\sigma(\sum\alpha_{vu}Wh_u^{l-1})$ \\
+Multi-head & Several attention heads & concatenate or sum \\
+Receptive field & $L$ layers $=$ $L$ hops & overlap grows with $L$ \\
+Over-smoothing & Embeddings converge & many layers make nodes indistinguishable \\
+Skip connection & Residual GCN update & $F(x)+x$ \\
+STS-GCN & Factorize space and time & $A^{st}=A^sA^t$ \\
+Pose forecasting & GCN encoder, TCN decoder & $T$ observed frames $\to$ $K$ future frames \\
+\bottomrule
+\end{tabular}
+\caption{One-page recap of the key concepts in this chapter.}\label{tab:ch11_recap}
+\end{table}
+
+\begin{InsightBox}
+\textbf{The one-sentence version:} graph neural networks generalize convolution to irregular data by aggregating messages from each node's neighborhood, and their main design tension is between receptive field and over-smoothing, which is managed with shallow stacks, skip connections, and factorized space-time graphs.
+\end{InsightBox}

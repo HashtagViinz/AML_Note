@@ -235,13 +235,137 @@ Deck: `10_AML_HyperbolicLearning.pdf`.
 
 ---
 
+## Chapter 8 — Generative Models
+
+Deck: `11_AML_GenAI_VAE_GAN.pdf`.
+
+| Lecture concept | Book location | Status |
+|---|---|---|
+| Supervised vs unsupervised learning | 8.1 | Complete |
+| Generative vs discriminative models and Bayes' rule | 8.1 | Complete |
+| Conditional generative models and why generative models matter | 8.1 | Complete |
+| Taxonomy: explicit/implicit density, tractable/approximate, direct/indirect | 8.2 | Complete |
+| Maximum likelihood estimation | 8.3.1 | Complete |
+| Autoregressive factorization and chain rule | 8.3.2 | Complete |
+| PixelRNN/PixelCNN and the cost of pixel-level generation | 8.3.2 | Complete |
+| Autoencoder architecture and reconstruction loss | 8.4.1 | Complete |
+| Bottleneck and the trivial identity solution | 8.4.1 | Complete |
+| PCA as a linear autoencoder | 8.4.2 | Complete |
+| AE key concepts and limitations | 8.4.3 | Complete |
+| VAE probabilistic model: prior, decoder, encoder | 8.5.1 | Complete |
+| Intractability of the marginal likelihood and posterior | 8.5.2 | Complete |
+| ELBO derivation and the KL gap | 8.5.3 | Complete |
+| Gaussian KL and VAE training loss | 8.5.4 | Complete |
+| Reparameterization trick | 8.5.5 | Complete |
+| Reconstruction--KL tension | 8.5.6 | Complete |
+| Sampling and disentangling | 8.5.7 | Complete |
+| GAN generator, discriminator, and architectures | 8.6.1 | Complete |
+| Minimax objective and optimal discriminator | 8.6.2 | Complete |
+| Alternating training and non-saturating loss | 8.6.3 | Complete |
+| DC-GAN | 8.6.4 | Complete |
+| GAN strengths and weaknesses | 8.6.5 | Complete |
+| Comparison of autoregressive, VAE, and GAN | 8.7 | Complete |
+| Diffusion models | 8.2 | Taxonomy only: the deck names diffusion in the taxonomy but does not develop it. |
+| Recap of key concepts | 8.8 | Complete: standard table + one-sentence `InsightBox`. |
+
+**Coverage:** core ~100%, raw ~90%. The deck does not contain a diffusion lecture; diffusion appears only as a leaf in the taxonomy. Historical asides and the acknowledgement slide are skipped.
+
+---
+
+## Chapter 9 — Diffusion Models and Flow Matching
+
+Deck: `Diffusion_and Flow_Matching_AML.pdf`.
+
+| Lecture concept | Book location | Status |
+|---|---|---|
+| Why diffusion: generative modeling and sampling | 9.1 | Complete |
+| Score function and Tweedie's formula | 9.1 | Complete |
+| Denoiser-to-score relation | 9.1 | Complete |
+| Langevin dynamics: continuous and discretized | 9.2 | Complete |
+| Manifold hypothesis, score accuracy, annealed Langevin | 9.2 | Complete |
+| DDPM forward process and closed form | 9.3.1 | Complete |
+| DDPM reverse process and variance | 9.3.2 | Complete |
+| DDPM noise-prediction loss and sampling | 9.3.3 | Complete |
+| Classifier guidance | 9.4 | Complete |
+| Classifier-free guidance | 9.4 | Complete |
+| Pixel diffusion cost and latent diffusion | 9.5.1 | Complete |
+| Autoencoder latent space and two-stage training | 9.5.1 | Complete |
+| Diffusion Transformers (DiTs), patchify, adaLN-Zero | 9.5.2 | Complete |
+| Flow matching: trajectories, vector fields, ODEs | 9.6.1 | Complete |
+| Conditional vs marginal paths | 9.6.2 | Complete |
+| Optimal-transport path and flow-matching loss | 9.6.2 | Complete |
+| Stable Diffusion 3 and multimodal joint attention | 9.6.3 | Complete |
+| Flow inversion and image editing | 9.7 | Complete |
+| Diffusion vs flow matching comparison | 9.8 | Complete |
+| Recap of key concepts | 9.9 | Complete: standard table + one-sentence `InsightBox`. |
+
+**Coverage:** core ~100%, raw ~85%. The opening motivation, resource lists, and the final question slide are compressed; the technical derivation, architecture, guidance, and editing sections are complete.
+
+---
+
+## Chapter 10 — CLIP and Hyperbolic Image-Text Alignment
+
+Deck: `13_AML_HypImageText.pdf` (updated version of deck 12).
+
+| Lecture concept | Book location | Status |
+|---|---|---|
+| SimCLR recap and the move to image-text contrast | 10.1 | Complete |
+| CLIP objective and symmetric InfoNCE | 10.1 | Complete |
+| CLIP training data and scaling | 10.1 | Complete |
+| Zero-shot classification and prompt engineering | 10.2 | Complete |
+| Why image-text pairs form a hierarchy | 10.3.1 | Complete |
+| Lorentz model: inner product, hyperboloid, distance, exp map | 10.3.2 | Complete |
+| MERU: hyperbolic CLIP, exp map, entailment loss | 10.3.3 | Complete |
+| MERU results and interpretability | 10.3.3 | Complete |
+| Beyond global alignment: local boxes | 10.4.1 | Complete |
+| HyCoCLIP hierarchy: text box, text, image box, image | 10.4.1 | Complete |
+| Box generation with spaCy and GLIP | 10.4.2 | Complete |
+| HyCoCLIP training: contrastive plus entailment | 10.4.3 | Complete |
+| Hierarchical entailment loss hCE (inter-modal and intra-modal terms) | 10.4.3 | Complete |
+| HyCoCLIP zero-shot, retrieval, hierarchical, detection results | 10.4.3 | Complete |
+| Final comparison of CLIP, MERU, HyCoCLIP | 10.5 | Complete |
+| Recap of key concepts | 10.6 | Complete: standard table + one-sentence `InsightBox`. |
+
+**Coverage:** core ~100%, raw ~90%. The opening recap, course logistics, references, and thank-you slide are compressed; the CLIP, MERU, and HyCoCLIP technical content is complete.
+
+---
+
+## Chapter 11 — Graph Neural Networks
+
+Deck: `14_AML_GCN.pdf`.
+
+| Lecture concept | Book location | Status |
+|---|---|---|
+| Why graph data cannot be modelled as arrays | 11.1 | Complete |
+| Case studies: earthquake stress, trajectories, pose forecasting | 11.1 | Complete, compressed |
+| Graph notation: vertices, edges, adjacency, node features | 11.1 | Complete |
+| From CNN to graph message passing | 11.2.1 | Complete |
+| GCN update: neighbor term and self term | 11.2.2 | Complete |
+| Matrix form and sparse computation | 11.2.2 | Complete |
+| Classical GCN with self-loops and shared weights | 11.2.2 | Complete |
+| Supervised and unsupervised training | 11.2.3 | Complete |
+| GAT attention coefficients and softmax | 11.3.1 | Complete |
+| Attention mechanism and multi-head attention | 11.3.2 | Complete |
+| GAT advantages: parallel, sparse, local, inductive | 11.3.2 | Complete |
+| Stacking layers and receptive field | 11.4.1 | Complete |
+| Over-smoothing and its lessons | 11.4.2 | Complete |
+| Shallow expressiveness: deeper MLPs, pre/post layers | 11.4.3 | Complete |
+| Skip connections and jumping knowledge | 11.4.3 | Complete |
+| STS-GCN graph construction | 11.5.1 | Complete |
+| Space-time factorization $A^{st}=A^sA^t$ | 11.5.2 | Complete |
+| Encoder--decoder architecture and results | 11.5.3 | Complete |
+| Recap of key concepts | 11.6 | Complete: standard table + one-sentence `InsightBox`. |
+
+**Coverage:** core ~100%, raw ~85%. The long case-study introduction and further-reading list are compressed; the GCN, GAT, over-smoothing, and STS-GCN technical content is complete.
+
+---
+
 ## Decks not in the book
 
 | Deck | Reason | Status |
 |---|---|---|
 | `01_AMLCV_intro.pdf` | Course introduction, non-technical | Out of scope |
 | `04_AMLCV_Pytorch_recap.pdf` | PyTorch tool tutorial | Out of scope by decision |
-| `11_AML_GenAI_VAE_GAN.pdf` | Generative AI: VAE and GAN | Future chapter |
 
 ## How to update this map
 

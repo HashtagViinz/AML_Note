@@ -1,0 +1,457 @@
+% ATTENZIONE: Nei file secondari NON devi inserire \begin{document} o \end{document}.
+\newpage
+
+\chapterimage{Pictures/Indice.png}
+\chapter{Generative Models: Autoregressive, VAE, and GAN}\label{ch:generative_models}
+
+\begin{ExamFocusBox}
+\textbf{High-yield oral-exam topics:}
+\begin{itemize}[nosep, leftmargin=*]
+    \item supervised versus unsupervised learning, and generative versus discriminative models;
+    \item the taxonomy of generative models: explicit versus implicit density;
+    \item maximum likelihood and the autoregressive factorization;
+    \item autoencoders: bottleneck, reconstruction loss, trivial solution, and limitations;
+    \item VAE: encoder and decoder distributions, ELBO derivation, reparameterization trick, and the reconstruction--KL tension;
+    \item GAN: generator and discriminator, minimax objective, optimal discriminator, and non-saturating loss;
+    \item DC-GAN and the practical difficulties of GAN training.
+\end{itemize}
+\textbf{Exam angle:} be ready to derive the ELBO, explain why the reparameterization trick is needed, and write the GAN minimax objective with the meaning of every term.
+\end{ExamFocusBox}
+
+\section{Supervised, Unsupervised, and Generative}
+
+In \textbf{supervised learning} the training set is a collection of pairs $(x,y)$: $x$ is the input and $y$ is the label. The goal is to learn a function that maps $x$ to $y$. Classification, regression, object detection, semantic segmentation, and image captioning all fit this pattern.
+
+In \textbf{unsupervised learning} the training set contains only inputs $x$, with no labels. The goal is to discover hidden structure: clusters, low-dimensional manifolds, or the probability density $p(x)$ itself. Clustering, dimensionality reduction, and density estimation are the canonical examples.
+
+A \textbf{generative model} learns a probability distribution over the data,
+\begin{equation}
+    p_\theta(x),
+\end{equation}
+where $\theta$ are the model parameters. Once $p_\theta(x)$ is available, we can evaluate the likelihood of a sample, detect outliers as samples with low density, and draw new samples from the model. A \textbf{conditional generative model} learns $p_\theta(x\mid y)$ instead: it models the distribution of outputs $x$ for a given condition $y$, such as the distribution of images for the caption ``a cat on a suitcase''.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.82\textwidth]{Pictures/gen_vs_disc.png}
+    \caption{Discriminative, generative, and conditional generative models (from course slides~\cite{galasso2025generative}). A discriminative model learns $p(y\mid x)$; a generative model learns $p(x)$; a conditional generative model learns $p(x\mid y)$.}\label{fig:gen_vs_disc}
+\end{figure}
+
+A \textbf{discriminative model} learns $p(y\mid x)$ and is trained to separate classes. It can be very accurate, but it has no notion of how likely an input is: it must assign a label distribution to every possible input, including a monkey with three arms. A generative model assigns probability mass to complete inputs, so an unreasonable input can receive a small probability and be rejected. Bayes' rule connects the two views,
+\begin{equation}
+    p(y\mid x)=\frac{p(x\mid y)\,p(y)}{p(x)},
+\end{equation}
+so a generative model of $p(x\mid y)$ plus a prior $p(y)$ can, in principle, be turned into a classifier. In practice, conditional generative models are the most common.
+
+Generative models matter because many tasks are inherently ambiguous: a caption, a translation, or the next frame of a video has many valid answers, and we want to model the whole distribution $P(x\mid y)$ rather than a single point prediction. Language models generate text autoregressively, text-to-image models generate images from a prompt, and video models predict what happens next. Generative models are also useful for outlier detection, unsupervised feature learning, and data augmentation.
+
+\section{The Generative Modeling Taxonomy}
+
+Generative models differ in \emph{how} they represent the density. The taxonomy used in the lecture is summarized in Figure~\ref{fig:gen_taxonomy}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{Pictures/gen_taxonomy.png}
+    \caption{Taxonomy of generative models (from course slides~\cite{galasso2025generative}, adapted from Ian Goodfellow). The first split is between models that can compute $p(x)$ and models that can only sample; the second separates tractable, approximate, direct, and indirect approaches.}\label{fig:gen_taxonomy}
+\end{figure}
+
+The first split is \textbf{explicit density} versus \textbf{implicit density}. An explicit model defines a density $p_\theta(x)$ that can, at least in principle, be evaluated. An implicit model gives up on evaluating $p_\theta(x)$ and only provides a way to draw samples.
+
+Explicit models are further divided into \textbf{tractable} and \textbf{approximate} densities. Autoregressive models have a tractable density: the chain rule turns $p(x)$ into a product of conditional distributions, each of which is normalized. Variational autoencoders have an intractable density, but they optimize a tractable lower bound.
+
+Implicit models are divided into \textbf{direct} and \textbf{indirect} sampling. Generative adversarial networks sample directly by pushing a latent vector through a generator. Diffusion models sample indirectly, through an iterative procedure. The lecture only introduces diffusion at the level of this taxonomy; the technical treatment in this chapter focuses on autoregressive models, VAEs, and GANs.
+
+\section{Autoregressive Models}
+
+\subsection{Maximum Likelihood Estimation}
+
+The most direct way to learn a generative model is to write down an explicit parametric density $p_\theta(x)=f(x,\theta)$ and maximize the likelihood of the training data. For a dataset $x^{(1)},\dots,x^{(N)}$, maximum likelihood estimation solves
+\begin{equation}
+    \max_\theta \sum_{i=1}^{N}\log p_\theta\left(x^{(i)}\right).
+\end{equation}
+The logarithm converts the product of probabilities into a sum, which is numerically stable and easy to differentiate. The corresponding loss is the negative log-likelihood
+\begin{equation}
+    \mathcal{L}(\theta)
+    = -\frac{1}{N}\sum_{i=1}^{N}\log p_\theta\left(x^{(i)}\right),
+\end{equation}
+which is minimized with gradient descent. This is the same recipe used to train language models: the model assigns a probability to the observed token, and the loss is the negative log-probability of the correct token.
+
+\subsection{The Autoregressive Factorization}
+
+A high-dimensional distribution $p(x_1,\dots,x_T)$ is hard to model directly. The chain rule of probability factorizes it into a product of conditionals,
+\begin{equation}
+    p(x_1,\dots,x_T)
+    = p(x_1)\,p(x_2\mid x_1)\,p(x_3\mid x_1,x_2)\cdots
+    = \prod_{t=1}^{T}p\left(x_t\mid x_{<t}\right),
+\end{equation}
+where $x_{<t}=(x_1,\dots,x_{t-1})$. Each conditional is a supervised prediction problem: given the past, predict the next token. This is exactly what an RNN or a causal Transformer does, and it is why large language models are autoregressive.
+
+For images, the sequence is the raster scan of subpixels. Each pixel is an 8-bit value, so the model predicts a 256-way classification for each subpixel, conditioned on all previous subpixels. PixelRNN and PixelCNN~\cite{vandenoord2016pixel,vandenoord2016conditional} made this approach practical. The cost is the main drawback: a $1024\times1024$ RGB image contains about three million subpixels, and generating them one at a time is extremely expensive. A practical remedy is to model a sequence of tiles rather than a sequence of individual subpixels.
+
+\begin{Notebox}
+\textbf{Why autoregressive models are exact:} the product of normalized conditionals is itself a normalized density, so the likelihood is tractable and can be optimized directly. The price is sequential generation: sampling token $t$ requires token $t-1$, which cannot be parallelized at sampling time.
+\end{Notebox}
+
+\section{Autoencoders}
+
+\subsection{Architecture and Reconstruction Loss}
+
+An \textbf{autoencoder} learns features without labels by asking the network to reconstruct its own input. An encoder $f_\phi$ maps the input $x$ to a latent code $z=f_\phi(x)$, and a decoder $g_\theta$ maps $z$ back to the input space,
+\begin{equation}
+    \hat{x}=g_\theta\left(f_\phi(x)\right).
+\end{equation}
+The training loss is a reconstruction loss, typically the squared Euclidean distance
+\begin{equation}
+    \mathcal{L}_{\text{recon}}
+    = \left\|x-\hat{x}\right\|^2.
+\end{equation}
+No labels are used: the target is the input itself.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{Pictures/gen_ae.png}
+    \caption{Autoencoder (from course slides~\cite{galasso2025generative}). The encoder maps the input to a latent code $z$; the decoder reconstructs the input from $z$.}\label{fig:gen_ae}
+\end{figure}
+
+The latent code is useful only if the network is forced to compress. If the latent layer is as wide as the input, the network can learn the identity and the reconstruction loss goes to zero without learning anything. The \textbf{bottleneck}---a latent dimension smaller than the input---prevents this trivial solution and forces the encoder to keep the information that matters for reconstruction.
+
+After training, the encoder can be reused as a feature extractor: attach a classifier to $z$ and train it on a downstream task. The decoder can, in principle, generate new data by sampling a new $z$. The problem is that the latent space has no prescribed distribution. The encoder maps each input to a single fixed point, similar inputs can land in arbitrarily distant regions, and there is no simple way to sample a $z$ that produces a realistic image. Generating a new $z$ is therefore just as hard as generating a new $x$.
+
+\subsection{PCA as a Linear Autoencoder}
+
+Principal Component Analysis is the linear special case. PCA finds a low-dimensional linear subspace that captures the maximum variance of the data:
+\begin{equation}
+    z=W^\top x,
+    \qquad
+    \hat{x}=Wz,
+\end{equation}
+where the columns of $W$ are orthonormal directions. The encoder is the projection onto the subspace, and the decoder is the reconstruction from the projection. New data can be generated by sampling $z\in\mathbb{R}^k$ and decoding it.
+
+PCA is interpretable and has a closed-form solution, but its linearity is a limitation: interesting correlations in images are usually nonlinear, so a linear subspace captures only a small part of the structure.
+
+\subsection{Key Concepts and Limitations}
+
+The key properties of autoencoders are:
+\begin{itemize}[leftmargin=*]
+    \item the bottleneck prevents the trivial identity solution;
+    \item the reconstruction metric depends on the task, but training always minimizes a reconstruction loss;
+    \item similar inputs are not guaranteed to map to nearby latent codes: the latent space can be arbitrarily discontinuous.
+\end{itemize}
+
+The limitations follow directly:
+\begin{itemize}[leftmargin=*]
+    \item the model can only generate samples that resemble the training data;
+    \item each input is encoded to a single fixed latent point, deterministically, which makes sampling hard;
+    \item the latent space may not be continuous, so interpolation and smooth changes are not represented.
+\end{itemize}
+
+These limitations motivate the variational autoencoder: if the encoder produced a \emph{distribution} over $z$ instead of a point, and if that distribution were close to a known prior, then sampling would become easy.
+
+\section{Variational Autoencoders}
+
+\subsection{The Probabilistic Model}
+
+A VAE is a probabilistic autoencoder. We assume that each data point $x$ is generated from an unobserved latent variable $z$:
+\begin{equation}
+    z\sim p(z),
+    \qquad
+    x\sim p_\theta(x\mid z).
+\end{equation}
+The prior is chosen to be simple and known, usually a standard Gaussian,
+\begin{equation}
+    p(z)=\mathcal{N}(0,I).
+\end{equation}
+The decoder is a neural network that outputs the parameters of the data distribution, for example
+\begin{equation}
+    p_\theta(x\mid z)=\mathcal{N}\left(\mu_{x\mid z},\,\sigma^2 I\right),
+\end{equation}
+where $\mu_{x\mid z}$ is the decoder output and $\sigma^2$ is a fixed or learned variance. The encoder is a second neural network that approximates the posterior,
+\begin{equation}
+    q_\phi(z\mid x)=\mathcal{N}\left(\mu_{z\mid x},\,\Sigma_{z\mid x}\right),
+\end{equation}
+where $\Sigma_{z\mid x}$ is usually diagonal.
+
+After training, generating a new sample is easy: draw $z\sim\mathcal{N}(0,I)$ from the prior and run it through the decoder. This is the key advantage over a deterministic autoencoder.
+
+\subsection{Why the Likelihood Is Intractable}
+
+The natural training objective is maximum likelihood,
+\begin{equation}
+    p_\theta(x)=\int p_\theta(x\mid z)\,p(z)\,dz.
+\end{equation}
+The integral runs over all possible latent codes and cannot be computed in closed form for a nonlinear decoder. Bayes' rule does not help:
+\begin{equation}
+    p_\theta(z\mid x)=\frac{p_\theta(x\mid z)\,p(z)}{p_\theta(x)},
+\end{equation}
+because the denominator is exactly the intractable marginal we are trying to compute.
+
+The VAE solution is to approximate the posterior with a tractable distribution $q_\phi(z\mid x)$ and to optimize a lower bound on $\log p_\theta(x)$ instead of the likelihood itself.
+
+\subsection{The Evidence Lower Bound}
+
+We start from the log-likelihood and introduce the approximate posterior by multiplying and dividing by $q_\phi(z\mid x)$:
+\begin{align}
+    \log p_\theta(x)
+    &= \log\int p_\theta(x,z)\,dz \nonumber\\
+    &= \log\int q_\phi(z\mid x)\,
+    \frac{p_\theta(x,z)}{q_\phi(z\mid x)}\,dz.
+\end{align}
+Because $\log$ is concave, Jensen's inequality gives
+\begin{equation}
+    \log p_\theta(x)
+    \ge
+    \mathbb{E}_{z\sim q_\phi(z\mid x)}
+    \left[
+    \log\frac{p_\theta(x,z)}{q_\phi(z\mid x)}
+    \right].
+\end{equation}
+Using $p_\theta(x,z)=p_\theta(x\mid z)p(z)$, the bound becomes
+\begin{equation}
+    \mathcal{L}(\theta,\phi;x)
+    =
+    \mathbb{E}_{q_\phi(z\mid x)}
+    \left[\log p_\theta(x\mid z)\right]
+    -
+    D_{\mathrm{KL}}\left(q_\phi(z\mid x)\,\|\,p(z)\right).
+\end{equation}
+This is the \textbf{Evidence Lower Bound} (ELBO). The first term rewards accurate reconstruction; the second term penalizes departure of the encoder distribution from the prior.
+
+The gap between the log-likelihood and the ELBO is exactly the KL divergence between the approximate and the true posterior:
+\begin{equation}
+    \log p_\theta(x)
+    =
+    \mathcal{L}(\theta,\phi;x)
+    +
+    D_{\mathrm{KL}}\left(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x)\right).
+\end{equation}
+Since the KL term is non-negative, the ELBO is always a lower bound, and it becomes tight when $q_\phi(z\mid x)=p_\theta(z\mid x)$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{Pictures/gen_vae.png}
+    \caption{VAE architecture and ELBO (from course slides~\cite{galasso2025generative, kingma2014autoencoding}). The encoder outputs the mean and covariance of $q_\phi(z\mid x)$; the decoder outputs the mean of $p_\theta(x\mid z)$; training maximizes the variational lower bound.}\label{fig:gen_vae}
+\end{figure}
+
+\subsection{The Training Loss}
+
+For a Gaussian decoder with fixed variance, maximizing the reconstruction term is equivalent to minimizing the squared error between $x$ and the decoder mean. For a diagonal Gaussian encoder and a standard normal prior, the KL term has a closed form:
+\begin{equation}
+    D_{\mathrm{KL}}\left(q_\phi(z\mid x)\,\|\,p(z)\right)
+    =
+    \frac{1}{2}\sum_{j=1}^{d}
+    \left(
+    \sigma_j^2+\mu_j^2-1-\log\sigma_j^2
+    \right),
+\end{equation}
+where $\mu_j$ and $\sigma_j^2$ are the encoder outputs for latent dimension $j$. The training loss is the negative ELBO,
+\begin{equation}
+    \mathcal{L}_{\text{VAE}}
+    =
+    \left\|x-\mu_{x\mid z}\right\|^2
+    +
+    \frac{1}{2}\sum_{j=1}^{d}
+    \left(
+    \sigma_j^2+\mu_j^2-1-\log\sigma_j^2
+    \right),
+\end{equation}
+up to constant factors. The first term is the reconstruction loss; the second is the KL or \emph{prior} loss.
+
+\subsection{The Reparameterization Trick}
+
+To train with backpropagation, we need to differentiate through the sampling step $z\sim q_\phi(z\mid x)$. A direct sample is a random operation, and its gradient with respect to $\phi$ is not defined in the usual way.
+
+The \textbf{reparameterization trick} rewrites the sample as a deterministic function of the parameters and an independent noise variable:
+\begin{equation}
+    \varepsilon\sim\mathcal{N}(0,I),
+    \qquad
+    z=\mu_{z\mid x}+\sigma_{z\mid x}\odot\varepsilon,
+\end{equation}
+where $\odot$ is the element-wise product and $\sigma_{z\mid x}$ is the diagonal standard deviation. The randomness now lives in $\varepsilon$, which does not depend on $\phi$; the gradient can flow through $\mu_{z\mid x}$ and $\sigma_{z\mid x}$ as usual.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{Pictures/gen_reparam.png}
+    \caption{Reparameterization trick (from course slides~\cite{galasso2025generative}). The sample $z$ is written as a deterministic transformation of the encoder outputs and a standard Gaussian noise vector.}\label{fig:gen_reparam}
+\end{figure}
+
+The full training step is:
+\begin{enumerate}[leftmargin=*]
+    \item run $x$ through the encoder to obtain $\mu_{z\mid x}$ and $\Sigma_{z\mid x}$;
+    \item compute the KL loss against the unit Gaussian prior;
+    \item sample $\varepsilon\sim\mathcal{N}(0,I)$ and form $z=\mu_{z\mid x}+\sigma_{z\mid x}\odot\varepsilon$;
+    \item run $z$ through the decoder to obtain $\mu_{x\mid z}$;
+    \item compute the reconstruction loss between $\mu_{x\mid z}$ and $x$.
+\end{enumerate}
+
+\subsection{The Reconstruction--KL Tension}
+
+The two loss terms have opposite preferences, and this tension is the heart of the VAE:
+\begin{itemize}[leftmargin=*]
+    \item the \textbf{reconstruction loss} wants $\sigma_{z\mid x}\to0$ and a unique $\mu_{z\mid x}$ for every $x$, so that the decoder can reconstruct each input deterministically;
+    \item the \textbf{KL loss} wants $\mu_{z\mid x}\to0$ and $\sigma_{z\mid x}\to1$, so that the encoder output is always a standard Gaussian.
+\end{itemize}
+If only reconstruction is optimized, the latent clusters separate and the latent space has large gaps; sampling from the prior then lands in empty regions and produces poor images. If only KL is optimized, all inputs collapse to the same Gaussian and the decoder cannot distinguish them. The balanced objective produces overlapping but structured clusters, which is what makes both reconstruction and sampling work.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.78\textwidth]{Pictures/gen_vae_latent.png}
+    \caption{Latent space after training with reconstruction and KL (from course slides~\cite{galasso2025generative}). The classes form compact but overlapping clusters, so the prior covers meaningful regions and sampling is possible.}\label{fig:gen_vae_latent}
+\end{figure}
+
+\subsection{Sampling and Disentangling}
+
+At inference time, a VAE generates data by sampling from the prior and decoding:
+\begin{equation}
+    z\sim\mathcal{N}(0,I),
+    \qquad
+    x\sim p_\theta(x\mid z).
+\end{equation}
+Because the prior is a simple Gaussian, this is cheap and does not require an encoder.
+
+The diagonal prior also encourages \textbf{disentangling}: different latent dimensions tend to encode independent factors of variation. Varying one coordinate of $z$ while keeping the others fixed often changes a single attribute of the generated image, such as orientation or brightness. This is not guaranteed, but it is a useful inductive bias of the standard VAE.
+
+\begin{Notebox}
+\textbf{VAE versus autoencoder in one line:} an autoencoder learns a deterministic code and cannot sample; a VAE learns a distribution over codes, regularized towards a known prior, so that sampling becomes possible.
+\end{Notebox}
+
+\section{Generative Adversarial Networks}
+
+\subsection{Generator and Discriminator}
+
+A GAN gives up on modeling $p(x)$ explicitly. Instead, it learns a generator that produces samples, and a discriminator that tries to tell generated samples from real ones.
+
+The setup is as follows. We have real data $x_i\sim p_{\text{data}}(x)$. We introduce a latent variable $z$ with a simple prior $p(z)$, usually a standard Gaussian. The \textbf{generator} is a neural network
+\begin{equation}
+    x=G(z),
+\end{equation}
+and the distribution of its outputs is denoted $p_G$. The goal is to make $p_G$ match $p_{\text{data}}$. The \textbf{discriminator} is a second network
+\begin{equation}
+    D(x)\in[0,1],
+\end{equation}
+which outputs the probability that $x$ is real. It is trained to give $D(x)\approx1$ for real data and $D(G(z))\approx0$ for generated data. The generator is trained to fool the discriminator, i.e.\ to make $D(G(z))\approx1$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{Pictures/gen_gan.png}
+    \caption{GAN architecture (from course slides~\cite{galasso2025generative, goodfellow2014generative}). The generator maps noise $z$ to a fake image; the discriminator classifies real and fake images.}\label{fig:gen_gan}
+\end{figure}
+
+\subsection{The Minimax Objective}
+
+The two networks are trained jointly in a minimax game:
+\begin{equation}
+    \min_G\max_D\;
+    V(D,G)
+    =
+    \mathbb{E}_{x\sim p_{\text{data}}}
+    \left[\log D(x)\right]
+    +
+    \mathbb{E}_{z\sim p(z)}
+    \left[\log\left(1-D(G(z))\right)\right].
+\end{equation}
+The discriminator maximizes $V$: it wants the first term large (real data classified as real) and the second term large (fake data classified as fake). The generator minimizes $V$: it wants the second term small, which means $D(G(z))$ close to one, i.e.\ fake data classified as real.
+
+If we fix $G$ and optimize $D$ pointwise, the optimal discriminator is
+\begin{equation}
+    D_G^*(x)
+    =
+    \frac{p_{\text{data}}(x)}
+    {p_{\text{data}}(x)+p_G(x)}.
+\end{equation}
+Substituting this back into $V$ shows that the outer minimization is minimized when
+\begin{equation}
+    p_G=p_{\text{data}},
+\end{equation}
+at which point $D^*(x)=1/2$ everywhere and the discriminator can no longer distinguish real from fake. This is the theoretical fixed point of the game.
+
+Two caveats matter in practice. First, neural networks have finite capacity, so they may not represent the optimal $D$ and $G$. Second, the argument says nothing about convergence with finite data and finite optimization steps; in practice, GAN training can oscillate or diverge.
+
+\subsection{Training and the Non-Saturating Loss}
+
+GANs are trained with alternating gradient updates: update $D$ for a few steps, then update $G$, and repeat. There is no single overall loss to monitor, because the objective is a game between two networks rather than a minimization of one scalar.
+
+At the beginning of training the generator is poor, the discriminator easily separates real from fake, and $D(G(z))\approx0$. The generator term $\log(1-D(G(z)))$ then has a gradient close to zero, so learning stalls. The standard remedy is the \textbf{non-saturating loss}: train the generator to maximize
+\begin{equation}
+    \mathbb{E}_{z\sim p(z)}\left[\log D(G(z))\right],
+\end{equation}
+which is equivalent to minimizing $-\log D(G(z))$. This loss has a strong gradient when $D(G(z))$ is close to zero, so the generator learns even when the discriminator is much better.
+
+\begin{Notebox}
+\textbf{Why GANs are hard to train:} the discriminator and the generator are adversarial, so the loss landscape changes as either network improves. There is no training curve that reliably indicates progress, and the balance between the two networks is delicate.
+\end{Notebox}
+
+\subsection{DC-GAN}
+
+The first GAN architecture that worked on non-toy data was \textbf{DC-GAN} (Deep Convolutional GAN). Both the generator and the discriminator are convolutional networks. The generator starts from a low-dimensional noise vector, projects and reshapes it into a small spatial feature map, and repeatedly upsamples it with strided transposed convolutions until it reaches image resolution. The discriminator is a standard convolutional classifier that maps an image to a real/fake score.
+
+DC-GAN established the architectural recipe that made GANs practical: strided convolutions instead of pooling, batch normalization, and ReLU activations in the generator (with a tanh output) and LeakyReLU in the discriminator. GANs later fell out of favor before Vision Transformers became popular, so the canonical GAN backbones remain convolutional.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{Pictures/gen_dcgan.png}
+    \caption{DC-GAN (from course slides~\cite{galasso2025generative, radford2016unsupervised}). The generator upsamples a noise vector with strided convolutions; the discriminator is a convolutional real/fake classifier.}\label{fig:gen_dcgan}
+\end{figure}
+
+\subsection{Strengths and Weaknesses}
+
+GANs have a simple formulation and produce very sharp images. They were the go-to generative models from about 2016 to 2021. Their weaknesses are equally clear: there is no loss curve to inspect, training is unstable, and scaling to very large models and datasets is difficult.
+
+\section{Comparing the Three Families}
+
+Table~\ref{tab:gen_comparison} summarizes the three families covered in the lecture. The comparison is organized by what the model represents, how it is trained, and what it is good at.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{0.11\textwidth} p{0.16\textwidth} p{0.16\textwidth} p{0.22\textwidth} p{0.23\textwidth}}
+\toprule
+\textbf{Model} & \textbf{Density} & \textbf{Training} & \textbf{Strength} & \textbf{Weakness} \\
+\midrule
+Autoregressive & explicit, tractable & maximum likelihood & exact likelihood & slow sequential sampling \\
+VAE & explicit, approximate & ELBO & smooth latent; easy sampling & lower bound; approximate posterior \\
+GAN & implicit & minimax game & sharp images & unstable; no loss curve \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of autoregressive models, VAEs, and GANs.}\label{tab:gen_comparison}
+\end{table}
+
+A useful way to remember the differences is to ask what each model does with the likelihood. Autoregressive models compute it exactly and pay for it with sequential generation. VAEs cannot compute it, so they optimize a lower bound and gain a smooth latent space. GANs do not model it at all; they learn a sampler and a critic, and gain sharp samples at the cost of stable training.
+
+\newpage
+\section{Recap: Key Concepts}
+
+Generative modeling is the unsupervised counterpart of classification: instead of learning $p(y\mid x)$, the model learns $p(x)$ or $p(x\mid y)$. The three families in the lecture take three different routes to that goal: autoregressive models factorize the density exactly, VAEs optimize a lower bound with a latent variable, and GANs learn an implicit sampler through an adversarial game.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{p{0.17\textwidth} p{0.30\textwidth} p{0.41\textwidth}}
+\toprule
+\textbf{Concept} & \textbf{Key idea} & \textbf{Formula / rule} \\
+\midrule
+Learning setting & Labels vs hidden structure & $(x,y)$ vs $x$ \\
+Generative vs discriminative & Model $p(x)$ vs $p(y\mid x)$ & Bayes: $p(y\mid x)\propto p(x\mid y)p(y)$ \\
+Taxonomy & Explicit vs implicit density & AR / VAE / GAN / diffusion \\
+Autoregressive & Chain rule over a sequence & $p(x)=\prod_t p(x_t\mid x_{<t})$ \\
+Maximum likelihood & Maximize log-probability & $\max_\theta\sum_i\log p_\theta(x^{(i)})$ \\
+Autoencoder & Bottleneck and reconstruction & $z=f_\phi(x)$, $\hat{x}=g_\theta(z)$, L2 \\
+AE limits & Deterministic, discontinuous latent & cannot sample a new $z$ \\
+PCA as linear AE & Projection and reconstruction & $z=W^\top x$, $\hat{x}=Wz$ \\
+VAE model & Gaussian latent and decoder & $p(z)=\mathcal{N}(0,I)$, $p_\theta(x\mid z)$, $q_\phi(z\mid x)$ \\
+ELBO & Lower bound on log-likelihood & $\mathbb{E}_q[\log p_\theta(x\mid z)]-D_{\mathrm{KL}}(q_\phi(z\mid x)\|p(z))$ \\
+Reparameterization & Differentiable sampling & $z=\mu_{z\mid x}+\sigma_{z\mid x}\odot\varepsilon$ \\
+Reconstruction--KL & Fit data vs match prior & deterministic vs unit Gaussian \\
+GAN objective & Minimax game & $\min_G\max_D\mathbb{E}\log D(x)+\mathbb{E}\log(1-D(G(z)))$ \\
+Optimal discriminator & Bayes-optimal real/fake score & $D^*(x)=\frac{p_{\text{data}}}{p_{\text{data}}+p_G}$ \\
+Non-saturating loss & Strong generator gradient early & $\max_G\mathbb{E}\log D(G(z))$ \\
+DC-GAN & First CNN GAN on non-toy data & strided convolutions, batch norm \\
+\bottomrule
+\end{tabular}
+\caption{One-page recap of the key concepts in this chapter.}\label{tab:ch8_recap}
+\end{table}
+
+\begin{InsightBox}
+\textbf{The one-sentence version:} autoregressive models factorize the likelihood exactly, VAEs introduce a latent variable and optimize a tractable lower bound with a differentiable sampling trick, and GANs trade the likelihood for an adversarial game that produces sharp samples but is hard to train.
+\end{InsightBox}

@@ -1,0 +1,302 @@
+% ATTENZIONE: Nei file secondari NON devi inserire \begin{document} o \end{document}.
+\newpage
+
+\chapterimage{Pictures/Indice.png}
+\chapter{CLIP and Hyperbolic Image-Text Alignment}\label{ch:clip_hyperbolic}
+
+\begin{ExamFocusBox}
+\textbf{High-yield oral-exam topics:}
+\begin{itemize}[nosep, leftmargin=*]
+    \item the CLIP objective: shared image-text space and symmetric contrastive loss;
+    \item zero-shot classification with CLIP, prompts, and prompt ensembling;
+    \item why images and texts form a hierarchy, and why hyperbolic space is a natural fit;
+    \item the Lorentz model: inner product, distance, and exponential map;
+    \item MERU: hyperbolic CLIP, entailment loss, and the parent/child ordering;
+    \item HyCoCLIP: compositional boxes, intra-modal and inter-modal hierarchies;
+    \item zero-shot, retrieval, and hierarchical results of MERU and HyCoCLIP.
+\end{itemize}
+\textbf{Exam angle:} write the CLIP loss, explain how zero-shot classification works, and derive the entailment constraint that places captions closer to the origin than images.
+\end{ExamFocusBox}
+
+\section{From SimCLR to CLIP}
+
+SimCLR learns visual representations without labels by contrasting two augmented views of the same image. Positive pairs are pulled together, negative pairs are pushed apart, and the resulting encoder is transferred to downstream tasks with a linear classifier. The limitation is that the learned space contains only images: there is no place for language.
+
+\textbf{CLIP} (Contrastive Language--Image Pre-training)~\cite{radford2021learning} extends the same idea to two modalities. An image encoder maps an image $I_i$ to a vector $u_i$, and a text encoder maps a caption $T_i$ to a vector $v_i$. Both vectors live in a shared latent space and are normalized to the unit sphere. The training batch contains $N$ image-text pairs; the correct pair $(u_i,v_i)$ is the positive, and all other combinations are negatives.
+
+The CLIP objective is the symmetric InfoNCE loss. With cosine similarity $\langle u_i,v_j\rangle$ and temperature $\tau$,
+\begin{equation}
+    \mathcal{L}_{\text{CLIP}}
+    =
+    -\frac{1}{N}\sum_{i=1}^{N}
+    \log
+    \frac{
+    e^{\langle u_i,v_i\rangle/\tau}
+    }{
+    \sum_{j=1}^{N}e^{\langle u_i,v_j\rangle/\tau}
+    }
+    -
+    \frac{1}{N}\sum_{i=1}^{N}
+    \log
+    \frac{
+    e^{\langle u_i,v_i\rangle/\tau}
+    }{
+    \sum_{j=1}^{N}e^{\langle u_j,v_i\rangle/\tau}
+    }.
+\end{equation}
+The first term makes each image match its own caption among all captions in the batch; the second term makes each caption match its own image among all images. The temperature controls the sharpness of the softmax and is usually learned.
+
+CLIP was trained on about 400 million image-text pairs scraped from the internet, using the alt-text of images as supervision. The image encoder is a ResNet or a Vision Transformer; the text encoder is a Transformer. The scale is the key ingredient: CLIP has about 307M parameters, compared with 44.5M for ResNet-101, and sees roughly 400M pairs instead of the 1.28M labelled images of ImageNet.
+
+\section{Zero-Shot Classification with CLIP}
+
+Once the shared space is trained, CLIP can classify an image without any task-specific training. For each class name, we build a text prompt, encode it, and compare the image embedding with all class embeddings:
+\begin{equation}
+    p(y=k\mid I)
+    =
+    \frac{
+    \exp(\langle u_I,v_k\rangle/\tau)
+    }{
+    \sum_{j}\exp(\langle u_I,v_j\rangle/\tau)
+    }.
+\end{equation}
+The prediction is the class with the highest similarity.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.86\textwidth]{Pictures/clip_classifier.png}
+    \caption{CLIP as a zero-shot classifier (from course slides~\cite{galasso2026hypimgtext}). The image embedding is compared with the text embeddings of the class names.}\label{fig:clip_classifier}
+\end{figure}
+
+The wording of the prompt matters. ``A photo of a cat'' performs better than ``cat'', because it is closer to the captions seen during pre-training. Using several prompts and averaging their embeddings gives a further gain: about $+1.3\%$ on ImageNet for a single phrase and about $+5.0\%$ for prompt ensembling. With this recipe, CLIP matches a supervised ResNet-101 on ImageNet without using any human labels, and it generalizes much better to other datasets.
+
+\begin{Notebox}
+\textbf{Why zero-shot works:} CLIP does not learn a classifier for a fixed label set. It learns a joint embedding in which the meaning of a class name is represented by a text vector. A new classification task is solved by embedding its class names and comparing them with the image.
+\end{Notebox}
+
+\section{Hyperbolic Image-Text Alignment}
+
+\subsection{Why a Hierarchy?}
+
+CLIP aligns an image with a caption, but the two are not symmetric. An image is a specific scene; a caption is a more general description that can apply to many images. A caption such as ``dog'' is a parent concept, and the specific images of dogs are its children. This is a one-to-many relationship, and it has a natural tree structure.
+
+Euclidean CLIP forces both modalities into a flat space. Hyperbolic space can represent the same hierarchy with lower distortion: general concepts sit near the origin, specific concepts sit near the boundary, and the entailment relation becomes a geometric constraint. MERU and HyCoCLIP exploit this idea.
+
+\subsection{The Lorentz Model}
+
+The hyperbolic image-text papers use the \textbf{Lorentz model}, the upper sheet of a hyperboloid. A point is split into a spatial part and a time part,
+\begin{equation}
+    x=[x_1,\dots,x_n,x_{n+1}]=[x_{\text{space}},x_{\text{time}}].
+\end{equation}
+The Lorentzian inner product is
+\begin{equation}
+    \langle x,y\rangle_{\mathcal{L}}
+    =
+    \langle x_{\text{space}},y_{\text{space}}\rangle
+    -
+    x_{\text{time}}\,y_{\text{time}}.
+\end{equation}
+The hyperboloid of curvature $-c$ is the set
+\begin{equation}
+    \mathcal{L}^n
+    =
+    \left\{
+    x\in\mathbb{R}^{n+1}
+    :
+    \langle x,x\rangle_{\mathcal{L}}=-1/c
+    \right\},
+\end{equation}
+and the hyperbolic distance is
+\begin{equation}
+    d_{\mathcal{L}}(x,y)
+    =
+    \sqrt{1/c}\,
+    \operatorname{arcosh}
+    \left(-c\langle x,y\rangle_{\mathcal{L}}\right).
+\end{equation}
+The exponential map at a point $z$ moves a tangent vector $v$ onto the hyperboloid:
+\begin{equation}
+    \operatorname{expm}_z(v)
+    =
+    \cosh\left(\sqrt{c}\|v\|_{\mathcal{L}}\right)z
+    +
+    \frac{
+    \sinh\left(\sqrt{c}\|v\|_{\mathcal{L}}\right)
+    }{
+    \sqrt{c}\|v\|_{\mathcal{L}}
+    }v.
+\end{equation}
+This is the same geometry as the Poincaré ball of Chapter~\ref{ch:hyperbolic_learning}, written in a different coordinate system. The Lorentz model is numerically convenient for vision-language models because the exponential map and the distance have stable closed forms.
+
+\subsection{MERU}
+
+\textbf{MERU} is a hyperbolic clone of CLIP. It keeps the two encoders and the contrastive objective, but makes two changes:
+\begin{enumerate}[leftmargin=*]
+    \item it replaces the L2 normalization with the exponential map at the origin, so the embeddings live on the hyperboloid;
+    \item it adds an \textbf{entailment loss} that enforces the caption-image hierarchy.
+\end{enumerate}
+
+The entailment loss imposes a partial order: captions are parents and have a smaller norm, while images are children and must lie inside the entailment cone of their caption. With $x$ the parent, $y$ the child, and $\operatorname{ext}(x,y)$ the external angle between them,
+\begin{equation}
+    \mathcal{L}_{\text{entail}}(x,y)
+    =
+    \max\left(0,\,
+    \operatorname{ext}(x,y)-\operatorname{aper}(x)
+    \right),
+\end{equation}
+where the aperture of the parent cone is
+\begin{equation}
+    \operatorname{aper}(x)
+    =
+    \sin^{-1}
+    \left(
+    \frac{2K}{\sqrt{c}\,\|x_{\text{space}}\|}
+    \right).
+\end{equation}
+The total objective is the contrastive loss plus a weighted entailment term,
+\begin{equation}
+    \mathcal{L}_{\text{MERU}}
+    =
+    \mathcal{L}_{\text{contrastive}}
+    +
+    \lambda\,\mathcal{L}_{\text{entail}}.
+\end{equation}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{Pictures/hyp_entail_loss.png}
+    \caption{The entailment loss (from course slides~\cite{galasso2026hypimgtext, desai2023hyperbolic}). Captions are parents with smaller norm; images are children inside the parent cone.}\label{fig:hyp_entail_loss}
+\end{figure}
+
+MERU reports state-of-the-art image-text and text-image retrieval, zero-shot classification on a 16-dataset benchmark, and an interpretable latent space. Traversal experiments show that moving through the space passes through correlated concepts, which is the qualitative signature of a well-organized hierarchy.
+
+\section{HyCoCLIP: Compositional Entailment}
+
+\subsection{Beyond Global Pairs}
+
+CLIP and MERU align a whole image with a whole caption. Real images and captions are composed of parts: a caption mentions objects, and an image contains boxes. HyCoCLIP~\cite{pal2025compositional} extends the hierarchy beyond the global pair.
+
+The proposed ordering is:
+\begin{equation}
+    \text{text box}
+    \;\prec\;
+    \text{full text}
+    \;\prec\;
+    \text{image box}
+    \;\prec\;
+    \text{full image},
+\end{equation}
+where $\prec$ means ``is a broader concept than''. The parts are more general because they can be extended to the whole scene; the full image is the most specific concept. This is the intra-modal part of the hierarchy. The inter-modal part keeps the MERU ordering: text is generally broader than the image it describes.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{Pictures/hycoclip_hierarchy.png}
+    \caption{The HyCoCLIP hierarchy (from course slides~\cite{galasso2026hypimgtext}). Text boxes entail the full text, which entails image boxes, which entail the full image.}\label{fig:hycoclip_hierarchy}
+\end{figure}
+
+\subsection{Generating Boxes}
+
+The box hierarchy is built offline from image-caption pairs. For the text, a dependency parser (spaCy) extracts noun chunks and expands them into phrases; abstract nouns such as ``life'', ``humor'', or ``love'' are dropped because they do not correspond to localized objects. For the image, a grounding detector (GLIP) produces bounding boxes for the extracted phrases.
+
+The result is a set of pairs (text box, image box) that can be added to the training batch. No human annotation is needed beyond the original captions.
+
+\subsection{Training and Results}
+
+HyCoCLIP combines the contrastive loss with a \textbf{hierarchical entailment loss} on both global pairs and box pairs. The entailment term is
+\begin{equation}
+    \mathcal{L}^*_{\text{ent}}(A,B)
+    =
+    \max\left(0,\,
+    \phi(A,B)-\eta\,\omega(B)
+    \right),
+\end{equation}
+where $\phi(A,B)$ is the angle between the child $A$ and the parent $B$, $\omega(B)$ is the aperture of the parent cone, and $\eta$ is a scaling factor. For a full image $I$, a full text $T$, an image box $I^{\text{box}}$, and a text box $T^{\text{box}}$, the hierarchical loss is
+\begin{equation}
+    \mathrm{hCE}
+    =
+    \underbrace{
+    \mathcal{L}^*_{\text{ent}}(I^{\text{box}},T^{\text{box}})
+    +
+    \mathcal{L}^*_{\text{ent}}(I,T)
+    }_{\text{inter-modal}}
+    +
+    \underbrace{
+    \mathcal{L}^*_{\text{ent}}(I,I^{\text{box}})
+    +
+    \mathcal{L}^*_{\text{ent}}(T,T^{\text{box}})
+    }_{\text{intra-modal}}.
+\end{equation}
+The first two terms align image and text at the global and box level; the last two enforce the internal ordering from box to whole image and from text box to full text.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{Pictures/hycoclip_hce.png}
+    \caption{HyCoCLIP hierarchical entailment loss (from course slides~\cite{galasso2026hypimgtext, pal2025compositional}). The four cones correspond to the inter-modal and intra-modal entailment terms.}\label{fig:hycoclip_hce}
+\end{figure}
+
+The effect is geometric: broad concepts are placed near the origin, fine-grained concepts near the boundary, and the entailment cones enforce the ordering.
+
+On the benchmark used in the lecture, HyCoCLIP outperforms CLIP and MERU on zero-shot classification on 15 of 16 datasets, improves text-image retrieval, and improves hierarchical metrics by about $+13\%$ on TIE and $+9\%$ on LCA. It also improves zero-shot object detection on COCO and scene understanding on VL-Checklist and Visual Genome. The qualitative visualizations show that the learned space is interpretable: moving from an image towards the root passes through increasingly general concepts.
+
+The main limitation is practical: HyCoCLIP needs box information at training time, which requires a noun-chunk parser and a grounding detector. This cost is paid only during training; inference uses the encoders as in CLIP.
+
+\section{Final Remarks}
+
+CLIP showed that a shared latent space for two modalities is a powerful recipe for transfer and zero-shot recognition. MERU showed that the same recipe works in hyperbolic space and that an entailment loss can organize the space into a hierarchy. HyCoCLIP showed that the hierarchy can be made compositional, using boxes and phrases rather than only global pairs.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{0.14\textwidth} p{0.20\textwidth} p{0.20\textwidth} p{0.34\textwidth}}
+\toprule
+\textbf{Model} & \textbf{Space} & \textbf{Alignment} & \textbf{Key idea} \\
+\midrule
+CLIP & Euclidean & global image-text & symmetric contrastive loss, zero-shot via prompts \\
+MERU & hyperbolic (Lorentz) & global image-text & exp map at origin plus entailment loss \\
+HyCoCLIP & hyperbolic (Lorentz) & global and local boxes & compositional hierarchy with text/image boxes \\
+\bottomrule
+\end{tabular}
+\caption{CLIP, MERU, and HyCoCLIP.}\label{tab:clip_models}
+\end{table}
+
+The common lesson is that the geometry of the embedding space is not a detail: it determines which relations the model can represent efficiently. Euclidean CLIP is excellent at global alignment; hyperbolic models add an explicit, interpretable ordering that matches the way captions and images are organized.
+
+\newpage
+\section{Recap: Key Concepts}
+
+CLIP learns a shared image-text space with a symmetric contrastive loss and performs zero-shot classification by comparing an image embedding with the text embeddings of class names. MERU moves the same recipe to the Lorentz hyperboloid and adds an entailment loss that places captions closer to the origin than images. HyCoCLIP extends the hierarchy to compositional boxes, extracting noun chunks and object boxes and enforcing a broader-to-finer ordering at both the global and the local level.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{p{0.17\textwidth} p{0.30\textwidth} p{0.41\textwidth}}
+\toprule
+\textbf{Concept} & \textbf{Key idea} & \textbf{Formula / rule} \\
+\midrule
+SimCLR & Contrast two image views & pull positives, push negatives \\
+CLIP & Shared image-text space & $u_i=f_{\text{img}}(I_i)$, $v_i=f_{\text{txt}}(T_i)$ \\
+CLIP loss & Symmetric InfoNCE & contrastive in both directions \\
+Zero-shot & Classify with text embeddings & $p(y=k\mid I)\propto e^{\langle u_I,v_k\rangle/\tau}$ \\
+Prompting & Match the pre-training distribution & ``A photo of a \dots''; ensemble prompts \\
+Lorentz product & Space minus time & $\langle x,y\rangle_{\mathcal{L}}=\langle x_s,y_s\rangle-x_t y_t$ \\
+Hyperboloid & Curvature $-c$ & $\langle x,x\rangle_{\mathcal{L}}=-1/c$ \\
+Lorentz distance & Hyperbolic metric & $d_{\mathcal{L}}=\sqrt{1/c}\operatorname{arcosh}(-c\langle x,y\rangle_{\mathcal{L}})$ \\
+Exponential map & Lift tangent vectors & $\operatorname{expm}_z(v)$ \\
+Entailment loss & Child inside parent cone & $\max(0,\operatorname{ext}(x,y)-\operatorname{aper}(x))$ \\
+Aperture & Cone width & $\operatorname{aper}(x)=\sin^{-1}(2K/(\sqrt{c}\|x_s\|))$ \\
+MERU & Hyperbolic CLIP & contrastive + entailment \\
+HyCoCLIP & Compositional hierarchy & text box $\prec$ text $\prec$ image box $\prec$ image \\
+Box generation & Offline parsing and grounding & spaCy noun chunks + GLIP boxes \\
+Results & Zero-shot, retrieval, hierarchy & HyCoCLIP improves hierarchical metrics \\
+\bottomrule
+\end{tabular}
+\caption{One-page recap of the key concepts in this chapter.}\label{tab:ch10_recap}
+\end{table}
+
+\begin{InsightBox}
+\textbf{The one-sentence version:} CLIP aligns images and text in a shared contrastive space, and MERU/HyCoCLIP replace the flat space with a hyperbolic one so that captions, boxes, and images can be organized as a hierarchy from general to specific.
+\end{InsightBox}
