@@ -68,9 +68,11 @@ Evaluating the quality of an unsupervised representation requires standardized e
         \hat{y} = \text{Softmax}(W^\top f_\theta(x) + b)
     \end{equation}
     Because the backbone weights $\theta$ cannot adapt, high linear probing accuracy proves that the pre-trained features are \textbf{linearly separable} and encode rich semantic concepts natively.
-    \item \textbf{Fine-Tuning Protocol:} The entire network (backbone $f_\theta$ plus a newly initialized task head) is fine-tuned end-to-end on the downstream dataset, typically using a smaller learning rate for the backbone layers. This measures the efficacy of the representation as a weight initialization strategy.
+    \item \textbf{Fine-Tuning Protocol:} The entire network (backbone $f_\theta$ plus a newly initialized task head) is fine-tuned end-to-end on the downstream dataset, typically using a smaller learning rate for the backbone layers. The encoder can be updated or frozen; updating it usually gives the best accuracy, and because the starting point is already good, this often requires far fewer labeled examples than training from scratch. This measures the efficacy of the representation as a weight initialization strategy.
     \item \textbf{Semi-Supervised Benchmark:} The pre-trained model is fine-tuned on extreme low-data regimes, such as $1\%$ or $10\%$ of labeled ImageNet examples. Superior representations yield competitive performance even when labels are drastically scarce.
 \end{enumerate}
+
+An \textbf{ablation study} isolates the contribution of one design choice: the pipeline is trained once with the component and once without it (or with a simpler replacement), and the two results are compared under the same protocol. Ablations are how papers justify individual modules such as a projection head, a momentum encoder, or a particular masking ratio.
 
 
 
@@ -142,7 +144,7 @@ penalizes variance and forces the network to output the blurry expected average 
 \begin{equation}
     \mathcal{L}_{\text{total}} = \mathcal{L}_{\text{recon}} + \lambda_{\text{adv}} \mathcal{L}_{\text{adv}}
 \end{equation}
-where an auxiliary discriminator $D_\phi$ distinguishes real unmasked image patches from synthesized completions.
+where an auxiliary discriminator $D_\phi$ distinguishes real unmasked image patches from synthesized completions. The two terms play complementary roles. Reconstruction alone produces a blurry average; the adversarial term alone can produce a sharp, realistic patch that does not fit the surrounding image, because the discriminator rewards realism rather than contextual consistency. The combination forces the completion to be both sharp and consistent with the visible context.
 
 \subsection{Image and Video Colorization}
 
@@ -339,7 +341,7 @@ MoCo solves feature consistency by updating the Key Encoder $\theta_k$ via an \t
 \end{equation}
 where $m \approx 0.999$ is a momentum coefficient. The query encoder $\theta_q$ is updated by backpropagation; the key encoder $\theta_k$ receives \textbf{no direct gradients}. The slow, smooth momentum evolution ensures that keys across the $65{,}536$-sample queue remain mutually consistent.
 
-Chen et al.~\cite{chen2020improved} subsequently released \textbf{MoCo v2}, integrating SimCLR's non-linear projection head and cosine learning rate decay into the MoCo framework. MoCo v2 surpassed SimCLR while running on standard, affordable GPU hardware without requiring multi-node TPU pods.
+MoCo v1 did not use SimCLR's non-linear projection head: the contrastive loss was applied after a single linear projection of the encoder output. Chen et al.~\cite{chen2020improved} subsequently released \textbf{MoCo v2}, which replaces that linear projection with SimCLR's two-layer MLP head and adds cosine learning rate decay and stronger augmentation. MoCo v2 surpassed SimCLR while running on standard, affordable GPU hardware without requiring multi-node TPU pods.
 
 
 
@@ -347,7 +349,7 @@ Chen et al.~\cite{chen2020improved} subsequently released \textbf{MoCo v2}, inte
 
 \subsection{The Representation Collapse Problem}
 
-In contrastive learning, negative pairs supply the repulsive force that prevents \textbf{representation collapse}the degenerate failure mode where all images map to an identical, constant output vector $f(x) = c$.
+In contrastive learning, negative pairs supply the repulsive force that prevents \textbf{representation collapse}---the degenerate failure mode where all images map to an identical, constant output vector $f(x) = c$.
 
 However, maintaining thousands of negative samples introduces substantial memory and computational overhead. Can a Siamese network learn high-quality representations \textbf{without any negative samples}?
 

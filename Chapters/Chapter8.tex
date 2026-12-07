@@ -95,7 +95,7 @@ For images, the sequence is the raster scan of subpixels. Each pixel is an 8-bit
 
 \subsection{Architecture and Reconstruction Loss}
 
-An \textbf{autoencoder} learns features without labels by asking the network to reconstruct its own input. An encoder $f_\phi$ maps the input $x$ to a latent code $z=f_\phi(x)$, and a decoder $g_\theta$ maps $z$ back to the input space,
+An \textbf{autoencoder} learns features without labels by asking the network to reconstruct its own input. The reconstruction is a training signal, not the final goal: the main objective is to learn a compact representation $z$ that captures the structure of the data. An encoder $f_\phi$ maps the input $x$ to a latent code $z=f_\phi(x)$, and a decoder $g_\theta$ maps $z$ back to the input space,
 \begin{equation}
     \hat{x}=g_\theta\left(f_\phi(x)\right).
 \end{equation}
@@ -213,7 +213,7 @@ Using $p_\theta(x,z)=p_\theta(x\mid z)p(z)$, the bound becomes
     -
     D_{\mathrm{KL}}\left(q_\phi(z\mid x)\,\|\,p(z)\right).
 \end{equation}
-This is the \textbf{Evidence Lower Bound} (ELBO). The first term rewards accurate reconstruction; the second term penalizes departure of the encoder distribution from the prior.
+This is the \textbf{Evidence Lower Bound} (ELBO). The first term rewards accurate reconstruction; the second term penalizes departure of the encoder distribution from the prior. The two terms are optimized jointly, by updating the encoder and the decoder together to maximize the bound; neither term is a separate training stage.
 
 The gap between the log-likelihood and the ELBO is exactly the KL divergence between the approximate and the true posterior:
 \begin{equation}
@@ -289,7 +289,7 @@ The two loss terms have opposite preferences, and this tension is the heart of t
     \item the \textbf{reconstruction loss} wants $\sigma_{z\mid x}\to0$ and a unique $\mu_{z\mid x}$ for every $x$, so that the decoder can reconstruct each input deterministically;
     \item the \textbf{KL loss} wants $\mu_{z\mid x}\to0$ and $\sigma_{z\mid x}\to1$, so that the encoder output is always a standard Gaussian.
 \end{itemize}
-If only reconstruction is optimized, the latent clusters separate and the latent space has large gaps; sampling from the prior then lands in empty regions and produces poor images. If only KL is optimized, all inputs collapse to the same Gaussian and the decoder cannot distinguish them. The balanced objective produces overlapping but structured clusters, which is what makes both reconstruction and sampling work.
+If only reconstruction is optimized, the encoder is free to ignore the prior: the latent clusters separate and the latent space can become sparse and irregular, with large gaps. Sampling from the prior then lands in empty regions and produces poor images. If only KL is optimized, all inputs collapse to the same Gaussian and the decoder receives no information about the input, so its output is non-informative. The balanced objective produces overlapping but structured clusters, which is what makes both reconstruction and sampling work.
 
 \begin{figure}[htbp]
     \centering

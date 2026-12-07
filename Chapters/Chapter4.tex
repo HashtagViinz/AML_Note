@@ -11,7 +11,7 @@
     \item complexity per layer, maximum path length, and parallelization;
     \item the role of the scaling factor $1/\sqrt{D_k}$;
     \item multi-head attention, positional encoding, and causal masking;
-    \item BERT masking, token/position embeddings, and fine-tuning;
+    \item BERT masking, token, segment, and position embeddings, and fine-tuning;
     \item RNN versus Transformer: inductive bias, cost, and memory.
 \end{itemize}
 \textbf{Not yet in this chapter:} GCN/GAT attention equation, CLIP, zero-shot and hierarchical classification.
@@ -538,6 +538,8 @@ In 2018, the Transformer enabled the true \textbf{``ImageNet Moment for NLP''} (
 \subsection{\texorpdfstring{BERT:}{BERT:} Bidirectional Encoder Representations from Transformers}
 
 Prior pre-trained models (such as OpenAI GPT) relied on standard autoregressive language modeling: predicting token $x_t$ given left-to-right context $x_{<t}$. However, language understanding is intrinsically \textbf{bidirectional}: words derive their meaning from both preceding and succeeding context.
+
+The input to BERT is the sum of \textbf{three embeddings}: a \textbf{token embedding} for the word-piece identity, a \textbf{segment embedding} that marks sentence $A$ versus sentence $B$ (needed for next-sentence prediction), and a \textbf{position embedding} that encodes word order. The three are added element-wise before the first Transformer block, so the encoder receives lexical, segment, and positional information at once.
 
 \begin{figure}[htbp]
     \centering

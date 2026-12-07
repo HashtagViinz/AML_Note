@@ -404,6 +404,8 @@ A flow model is an ODE, and an ODE with a smooth vector field is invertible in p
 
 In theory the inversion is exact. In practice, a naive Euler inversion accumulates numerical errors, especially when the vector field is stiff. Better inversion schemes use finer solvers or learned inverses. Editing without explicit inversion is also possible, but the inversion view explains why flow models are attractive for editing: the same network that generates an image can also return it to noise.
 
+This is the essential difference from diffusion. In diffusion, the forward process injects fresh Gaussian noise at every step, so many different clean images can lead to the same noisy state; the map is not one-to-one, and inversion can only recover an approximation. A flow is deterministic: once the initial point and the vector field are fixed, the trajectory is fixed, and integrating backward retraces it. The condition (for example, a text prompt) changes the learned vector field, but for a fixed field the ODE remains reversible.
+
 \section{Diffusion versus Flow Matching}
 
 Table~\ref{tab:diff_vs_flow} summarizes the two families. They share the same goal---transport noise to data---but diffusion uses a stochastic process and flow matching uses a deterministic ODE.

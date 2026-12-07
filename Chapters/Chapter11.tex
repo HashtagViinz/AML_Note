@@ -28,6 +28,8 @@ Graphs appear throughout the lecture as forecasting problems:
     \item human pose forecasting, where the joints of a skeleton form a graph and the future joint coordinates must be predicted.
 \end{itemize}
 
+The pedestrian case also shows why sequence models alone are not enough. A Transformer encoder reads the recent positions of a person and summarizes the motion history; a Transformer decoder predicts the future path, often as several possible futures. The missing ingredient is \textbf{social interaction}: each person's future depends on the neighbors, which is exactly the relational structure that a graph makes explicit. This is the motivation for moving from sequence models to graph neural networks.
+
 A graph is written as
 \begin{equation}
     G=(V,E),
@@ -41,10 +43,10 @@ where $V$ is the vertex set and $E$ is the edge set. The adjacency matrix $A$ en
 A single $3\times3$ convolutional layer transforms the features of the eight neighbors of a pixel and combines them with a weighted sum. A graph convolution does the same thing on an irregular neighborhood:
 \begin{enumerate}[leftmargin=*]
     \item transform each neighbor message, $W h_u$;
-    \item aggregate the transformed messages, for example by averaging;
+    \item aggregate the transformed messages (GCN uses a degree-normalized average);
     \item apply a nonlinearity.
 \end{enumerate}
-The neighborhood of a node defines its own \textbf{computation graph}: the node aggregates information from its neighbors, each neighbor aggregates from its own neighbors, and after $L$ layers the embedding depends on the $L$-hop neighborhood.
+The average is the GCN choice, not a universal rule: GAT learns a weighted sum, and other GNNs use sum or max aggregation. The neighborhood of a node defines its own \textbf{computation graph}: the node aggregates information from its neighbors, each neighbor aggregates from its own neighbors, and after $L$ layers the embedding depends on the $L$-hop neighborhood.
 
 \begin{figure}[H]
     \centering
@@ -263,6 +265,10 @@ Unlike earlier work that fixed $A^s$ from the kinematic tree or used fully conne
 The encoder is a GCN over the space-time graph; the decoder is a temporal convolutional network with $1\times1$ convolutions that maps the $T$ observed frames to $K$ future frames for each joint and channel. The model is trained self-supervised, by forecasting the future motion.
 
 On Human3.6M, AMASS, and 3DPW, STS-GCN is comparable with the state of the art on longer-term predictions while using only about $1.7\%$ of the parameters of the competing models. The learned spatial and temporal adjacency matrices show meaningful structure, which supports the interpretation that the model learns the body's kinematic relations rather than memorizing the training set.
+
+\begin{Notebox}
+\textbf{Memorization versus generalization.} A training pair $(x,y)$ is \emph{memorized} when the model predicts $y$ for $x$ only because that exact pair was seen during training: remove the pair, and the prediction fails. Memorization is not the same as overfitting. In supervised and self-supervised vision, removing the most memorized training images often hurts downstream performance more than removing random images, so some memorized examples carry useful signal. The effect is task-dependent: it depends on the data and on what the memorized examples represent, so it should not be assumed for every model. The STS-GCN result should therefore be read as evidence of learned kinematic structure, not as proof that no training example is memorized.
+\end{Notebox}
 
 \newpage
 \section{Recap: Key Concepts}

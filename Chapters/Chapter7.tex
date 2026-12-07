@@ -212,7 +212,7 @@ The result is a network whose internal features remain in the Poincaré ball fro
 
 \subsection{Riemannian Optimization}
 
-The parameters of a hyperbolic network do not live in a single Euclidean vector space, so ordinary SGD is not the right optimizer. \textbf{Riemannian SGD} updates the parameters on the manifold, using the Riemannian gradient and a retraction back to the manifold. Bécigneul et al.\ extended this idea to several adaptive optimizers; these are the optimizers to use when training HNNs.
+The parameters of a hyperbolic network do not live in a single Euclidean vector space, so ordinary SGD is not the right optimizer. \textbf{Riemannian SGD} updates the parameters on the manifold: the Euclidean gradient is converted into a \textbf{Riemannian gradient} by the inverse metric, the step is taken in the tangent space at the current point, and a \textbf{retraction} (for example, the exponential map) maps the result back to the manifold. In the Poincaré ball, the inverse metric rescales the gradient according to the local geometry; this is what keeps the update on the manifold instead of letting it leave the ball. Bécigneul et al.\ extended this idea to several adaptive optimizers; these are the optimizers to use when training HNNs.
 
 \section{The Hyperbolic Vision Landscape}
 

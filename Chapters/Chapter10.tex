@@ -8,7 +8,7 @@
 \textbf{High-yield oral-exam topics:}
 \begin{itemize}[nosep, leftmargin=*]
     \item the CLIP objective: shared image-text space and symmetric contrastive loss;
-    \item zero-shot classification with CLIP, prompts, and prompt ensembling;
+    \item zero-shot and open-vocabulary classification with CLIP, prompts, and prompt ensembling;
     \item why images and texts form a hierarchy, and why hyperbolic space is a natural fit;
     \item the Lorentz model: inner product, distance, and exponential map;
     \item MERU: hyperbolic CLIP, entailment loss, and the parent/child ordering;
@@ -71,7 +71,7 @@ The prediction is the class with the highest similarity.
 The wording of the prompt matters. ``A photo of a cat'' performs better than ``cat'', because it is closer to the captions seen during pre-training. Using several prompts and averaging their embeddings gives a further gain: about $+1.3\%$ on ImageNet for a single phrase and about $+5.0\%$ for prompt ensembling. With this recipe, CLIP matches a supervised ResNet-101 on ImageNet without using any human labels, and it generalizes much better to other datasets.
 
 \begin{Notebox}
-\textbf{Why zero-shot works:} CLIP does not learn a classifier for a fixed label set. It learns a joint embedding in which the meaning of a class name is represented by a text vector. A new classification task is solved by embedding its class names and comparing them with the image.
+\textbf{Why zero-shot works:} CLIP does not learn a classifier for a fixed label set. It learns a joint embedding in which the meaning of a class name is represented by a text vector. A new classification task is solved by embedding its class names and comparing them with the image. This is what \textbf{open-vocabulary} classification means: the label set is open, and a new class only needs a name, not a new trained head.
 \end{Notebox}
 
 \section{Hyperbolic Image-Text Alignment}
@@ -130,7 +130,7 @@ This is the same geometry as the Poincaré ball of Chapter~\ref{ch:hyperbolic_le
 
 \subsection{MERU}
 
-\textbf{MERU} is a hyperbolic clone of CLIP. It keeps the two encoders and the contrastive objective, but makes two changes:
+\textbf{MERU} can be read as the hyperbolic evolution of CLIP: it keeps the two encoders and the contrastive objective, but moves the shared space from the sphere to the hyperboloid and makes two changes:
 \begin{enumerate}[leftmargin=*]
     \item it replaces the L2 normalization with the exponential map at the origin, so the embeddings live on the hyperboloid;
     \item it adds an \textbf{entailment loss} that enforces the caption-image hierarchy.

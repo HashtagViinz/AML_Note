@@ -8,6 +8,7 @@
 \textbf{High-yield oral-exam topics:}
 \begin{itemize}[nosep, leftmargin=*]
     \item Fast R-CNN versus Faster R-CNN and the role of the RPN;
+    \item the two classifiers of Faster R-CNN and the RPN class imbalance;
     \item the four losses of Faster R-CNN;
     \item single-stage detectors: YOLO, SSD, RetinaNet, and focal loss;
     \item ROI pooling versus RoI Align;
@@ -22,6 +23,8 @@
 \section{From Classification to Dense Prediction}
 
 Image classification assigns a single label to an entire image. Detection and segmentation ask a harder question: \emph{where} is the object, and \emph{which pixels} belong to it? Figure~\ref{fig:det_seg_tasks} contrasts the four standard computer-vision tasks.
+
+The models in this chapter are \textbf{end-to-end} image classifiers: the input is the raw image tensor, and the network learns its own features. No hand-crafted descriptor is extracted before the first layer, so the representation and the classifier are optimized together.
 
 \begin{figure}[htbp]
     \centering
@@ -202,7 +205,15 @@ Anchors are assigned a positive label if their IoU with a ground-truth box is ab
 \begin{equation}
     \mathcal{L}_{\text{RPN}} = \frac{1}{N_{\text{obj}}}\sum_i \mathcal{L}_{\text{obj}}(p_i,p_i^*) + \lambda\frac{1}{N_{\text{reg}}}\sum_i p_i^*\,\mathcal{L}_{\text{reg}}(t_i,t_i^*),
 \end{equation}
-where $p_i^*=1$ only for positive anchors. The highest-scoring proposals (typically around 300) are kept, NMS is applied, and the survivors are passed to the second stage, which performs RoI pooling/align, classification, and box refinement. Faster R-CNN is therefore a \textbf{two-stage detector}: the first stage proposes, the second stage classifies and refines. It is trained jointly with four losses: RPN objectness, RPN box regression, final classification, and final box regression.
+where $p_i^*=1$ only for positive anchors.
+
+Faster R-CNN contains \textbf{two classifiers}. The first is the RPN \textbf{objectness head}, a binary classifier that decides whether an anchor contains any object or only background. The second is the final \textbf{multi-class head}, which assigns each surviving proposal to one of the $C$ object classes (or background). The first stage answers ``is there an object here?''; the second answers ``which object is it?''.
+
+The two stages use different labeling rules. The RPN uses the anchor thresholds above (typically $0.7$ and $0.3$), while the second-stage classifier usually treats a proposal as positive when its IoU with a ground-truth box is at least $0.5$; proposals below that threshold are used as negatives, with a lower cutoff in some implementations. The single-threshold rule $t=0.5$ therefore refers to the second stage, not to the RPN.
+
+Training the RPN is also an extreme class-imbalance problem: background anchors can vastly outnumber foreground anchors. The objectness loss is normalized, and only a sampled subset of anchors contributes, but the imbalance remains. The background examples are not wasted: they teach the objectness head to reject background, and the second stage samples a fixed ratio of foreground and background RoIs so that the final classifier is not overwhelmed by easy negatives.
+
+The highest-scoring proposals (typically around 300) are kept, NMS is applied, and the survivors are passed to the second stage, which performs RoI pooling/align, classification, and box refinement. Faster R-CNN is therefore a \textbf{two-stage detector}: the first stage proposes, the second stage classifies and refines. It is trained jointly with four losses: RPN objectness, RPN box regression, final classification, and final box regression. At inference, the final detections are filtered per class with NMS, so among overlapping boxes of the same class only the highest-confidence one survives.
 
 \begin{figure}[htbp]
     \centering
@@ -214,7 +225,7 @@ where $p_i^*=1$ only for positive anchors. The highest-scoring proposals (typica
 
 Two-stage detectors are accurate but relatively slow because proposals and per-region heads are sequential. \textbf{Single-stage detectors} predict classes and boxes directly from a dense feature map in one pass.
 
-\textbf{YOLO} divides the image into an $S \times S$ grid. Each cell predicts $B$ bounding boxes, a confidence $P(\text{object})$ for each box, four box coordinates, and class probabilities. The output tensor therefore has shape
+\textbf{YOLO} divides the image into an $S \times S$ grid. Each cell predicts $B$ bounding boxes (the original YOLO uses $B=2$), a confidence $P(\text{object})$ for each box, four box coordinates, and class probabilities. The output tensor therefore has shape
 \begin{equation}
     S \times S \times \left(B\cdot 5 + C\right),
 \end{equation}
@@ -282,7 +293,7 @@ where $\mathcal{L}_{\text{mask}}$ is a per-pixel binary cross-entropy on the gro
     \caption{Mask R-CNN (from course slides~\cite{galasso2025detection, he2017mask}). A mask branch runs in parallel with classification and box regression, predicting a per-class $28 \times 28$ mask for every RoI after RoI Align.}\label{fig:det_seg_mask_rcnn}
 \end{figure}
 
-RoI Align is especially important here: mask prediction requires sub-pixel alignment between the proposal and the feature map, and the coarse snapping of RoI pooling would blur the mask boundaries. The same architecture can also predict human pose keypoints by replacing the mask branch with a keypoint head.
+RoI Align is especially important here: mask prediction requires sub-pixel alignment between the proposal and the feature map, and the coarse snapping of RoI pooling would blur the mask boundaries. The same architecture can also predict human pose keypoints by replacing the mask branch with a \textbf{keypoint head}. Rather than one binary mask, the head predicts one heatmap per keypoint (for example, shoulders, elbows, and wrists), so different masks localize different body parts.
 
 \section{Beyond 2D}
 
