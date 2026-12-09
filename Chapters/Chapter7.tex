@@ -140,6 +140,14 @@ Intuitively, $\operatorname{Log}_x^c(y)$ gives the direction and speed needed to
     \caption{Exponential and logarithmic maps (from course slides~\cite{galasso2025hyperbolic}). The exponential map sends a tangent vector to the manifold; the logarithmic map returns the tangent vector.}\label{fig:hyp_explog}
 \end{figure}
 
+Figure~\ref{fig:hyp_explog_3d} gives the same construction on a generic curved manifold. The tangent plane is Euclidean, the exponential map follows the geodesic from \(x\) in the direction of \(v\), and the logarithmic map returns the tangent vector that would produce \(y\). The Poincar\'e ball is a concrete coordinate model of this picture, not a different geometry.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth,trim=0 0 0 68,clip]{Pictures/Mappa\space Esp\space Log.jpeg}
+    \caption{A second view of the exponential and logarithmic maps. The tangent plane \(T_xM\) is Euclidean; \(\operatorname{Exp}_x\) sends the tangent vector \(v\) to \(y\) on the curved manifold, and \(\operatorname{Log}_x\) returns \(v\). The saddle is a local illustration of negative curvature, not an isometric embedding of the hyperbolic plane in \(\mathbb{R}^3\).}\label{fig:hyp_explog_3d}
+\end{figure}
+
 \section{Gyrovector Operations}
 
 A hyperbolic space is not a vector space: ordinary addition and scalar multiplication do not preserve the manifold. Ungar's \textbf{gyrovector} formalism replaces them with two operations that do.
@@ -204,7 +212,7 @@ This keeps the mean norm of the inputs under control.
 \end{itemize}
 The result is a network whose internal features remain in the Poincaré ball from input to output, rather than only mapping the final embedding.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
     \centering
     \includegraphics[width=0.84\textwidth]{Pictures/hyp_poincare_resnet.png}
     \caption{Poincaré ResNet (from course slides~\cite{galasso2025hyperbolic, vanspengler2023poincare}). Convolutions, batch normalization, and skip connections are replaced by their hyperbolic counterparts.}\label{fig:hyp_poincare_resnet}
